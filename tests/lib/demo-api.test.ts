@@ -1,9 +1,11 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { describe, expect, it } from "vitest";
-import { selectDataClient } from "@/lib/api";
-import { createDemoApi } from "@/lib/demo-api";
-import { ApiClientError } from "@/lib/data-client";
-import { httpApi } from "@/lib/http-api";
+import {
+  ApiClientError,
+  createDemoApi,
+  httpApi,
+  selectDataClient,
+} from "@/lib/api";
 
 class MemoryStorage implements Storage {
   readonly values = new Map<string, string>();
@@ -80,7 +82,7 @@ describe("demo data client", () => {
 
     const serialized = storage.getItem(storageKey);
     expect(serialized).not.toContain("password-one");
-    expect(serialized).toContain("passwordVerifier");
+    expect(serialized).toContain("passwordHash");
 
     await client.logout();
     await expect(client.session()).rejects.toMatchObject({
@@ -116,9 +118,9 @@ describe("demo data client", () => {
     ]);
     await expect(client.listApps()).resolves.toEqual([
       expect.objectContaining({
-        name: "Jellyfin",
-        icon: "jellyfin.png",
-        url: "http://192.168.1.30/",
+        name: "Proxmox",
+        icon: "proxmox.png",
+        url: "http://192.168.1.100/",
       }),
       expect.objectContaining({
         name: "Postgres",
@@ -126,9 +128,9 @@ describe("demo data client", () => {
         url: "http://192.168.1.200/",
       }),
       expect.objectContaining({
-        name: "Proxmox",
-        icon: "proxmox.png",
-        url: "http://192.168.1.100/",
+        name: "Jellyfin",
+        icon: "jellyfin.png",
+        url: "http://192.168.1.30/",
       }),
     ]);
 
@@ -140,6 +142,81 @@ describe("demo data client", () => {
     await client.register("Second.User", "password-two");
     expect(await client.listApps()).toHaveLength(3);
     expect(await client.listCategories()).toHaveLength(2);
+  });
+
+  it("migrates legacy v1 credentials, sessions, and missing app order", async () => {
+    const storage = new MemoryStorage();
+    const client = createClient(storage);
+    await client.register("Legacy.User", "password-one");
+
+    const current = JSON.parse(storage.getItem(storageKey)!) as Record<
+      string,
+      any
+    >;
+    const session = Object.values(current.sessionsByTokenHash)[0] as Record<
+      string,
+      any
+    >;
+    const legacyUsers = Object.fromEntries(
+      Object.entries(current.usersById).map(([id, value]) => {
+        const user = value as Record<string, any>;
+        const [, , passwordSalt, passwordVerifier] = String(
+          user.passwordHash,
+        ).split("$");
+        return [
+          id,
+          {
+            id: user.id,
+            username: user.username,
+            usernameKey: user.usernameKey,
+            passwordSalt,
+            passwordVerifier,
+          },
+        ];
+      }),
+    );
+    const legacyApps = Object.fromEntries(
+      Object.entries(current.appsById).map(([id, value]) => {
+        const { sortId: _sortId, ...app } = value as Record<string, any>;
+        return [id, app];
+      }),
+    );
+    storage.setItem(
+      storageKey,
+      JSON.stringify({
+        version: 1,
+        nextUserId: current.nextUserId,
+        nextAppId: current.nextAppId,
+        nextCategoryId: current.nextCategoryId,
+        usersById: legacyUsers,
+        userIds: current.userIds,
+        appsById: legacyApps,
+        categoriesById: current.categoriesById,
+        session: { userId: session.userId, expiresAt: session.expiresAt },
+      }),
+    );
+
+    const migratedClient = createClient(storage);
+    await expect(migratedClient.session()).resolves.toEqual({
+      id: 1,
+      username: "Legacy.User",
+    });
+    const migrated = JSON.parse(storage.getItem(storageKey)!) as Record<
+      string,
+      any
+    >;
+    expect(migrated.version).toBe(2);
+    expect(
+      Object.values(migrated.appsById)
+        .filter((app: any) => app.categoryId === 1)
+        .sort((left: any, right: any) => left.sortId - right.sortId)
+        .map((app: any) => app.name),
+    ).toEqual(["Postgres", "Proxmox"]);
+
+    await migratedClient.logout();
+    await expect(
+      migratedClient.login("legacy.user", "password-one"),
+    ).resolves.toEqual({ id: 1, username: "Legacy.User" });
   });
 
   it("supports isolated app and category CRUD with ordering and cleanup", async () => {
