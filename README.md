@@ -53,6 +53,9 @@ include the Express service or SQLite database. Accounts, sessions, apps, and
 categories are stored in the browser under the versioned
 `startora.demo.database.v1` localStorage key.
 
+Legacy schema-v1 records under that key are migrated in place before use, so
+existing demo accounts and sessions remain available after data-model updates.
+
 Each newly registered demo account is seeded from `src/demo.json`. Subsequent
 changes are retained in that browser profile. Demo credentials and data are
 local and inspectable by the visitor, can be removed through browser storage

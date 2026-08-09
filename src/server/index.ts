@@ -1,7 +1,5 @@
 import { resolve } from "node:path";
-import { createAppCatalogModule } from "./apps/module.js";
-import { createAuthModule } from "./auth/module.js";
-import { createCategoriesModule } from "./categories/module.js";
+import { createStartoraService } from "../shared/service.js";
 import {
   parseOptionalBoolean,
   parseOptionalOrigin,
@@ -9,6 +7,8 @@ import {
 } from "./config.js";
 import { openDatabase } from "./db/database.js";
 import { createHttpApp } from "./http/app.js";
+import { createSqlitePersistence } from "./persistence/sqlite.js";
+import { createNodeTokenProvider, nodePasswordHasher } from "./security.js";
 
 const port = Number(process.env.PORT ?? 3000);
 if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
@@ -24,13 +24,15 @@ const secureCookies = parseOptionalBoolean(
 );
 const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
 const database = openDatabase(databasePath);
-const auth = createAuthModule(database);
-const categories = createCategoriesModule(database);
-const apps = createAppCatalogModule(database, undefined, categories);
+const service = createStartoraService(
+  createSqlitePersistence(database),
+  nodePasswordHasher,
+  createNodeTokenProvider(),
+);
 const app = createHttpApp({
-  auth,
-  apps,
-  categories,
+  auth: service.auth,
+  apps: service.apps,
+  categories: service.categories,
   appOrigin,
   secureCookies,
   trustProxy,
