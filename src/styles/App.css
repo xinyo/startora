@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./theme.css";
 @import "./utilities.css";
+@import "./welcome.css";
 
 @plugin "tailwindcss-animate";
 @plugin "tailwindcss-react-aria-components";
@@ -102,143 +103,9 @@ button {
   cursor: pointer;
 }
 
-.eyebrow {
-  margin: 0 0 0.6rem;
-  color: #6941c6;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  display: flex;
-  align-items: center;
-}
-
 .eyebrow-logo {
   height: 20px;
 }
-
-.welcome-shell {
-  display: grid;
-  min-height: 100vh;
-  grid-template-columns: minmax(0, 1.1fr) minmax(25rem, 0.9fr);
-}
-
-.welcome-story {
-  position: relative;
-  display: flex;
-  min-height: 100vh;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  padding: clamp(2rem, 6vw, 5rem);
-  color: var(--color-text-white);
-  background:
-    linear-gradient(145deg, rgb(0 0 0 / 22%), transparent 55%),
-    linear-gradient(135deg,
-      var(--color-brand-800),
-      var(--color-brand-600) 55%,
-      var(--color-brand-500));
-}
-
-.brand-mark {
-  height: 24px;
-  margin: 0 auto clamp(1.5rem, 4vw, 2.5rem);
-}
-
-.welcome-story>div:not(.story-orbit) {
-  position: relative;
-  z-index: 1;
-  max-width: 38rem;
-}
-
-.welcome-story .eyebrow {
-  color: #e9d7fe;
-}
-
-.welcome-story h1 {
-  max-width: 10ch;
-  margin: 0;
-  font-size: clamp(3.2rem, 7vw, 6.5rem);
-  line-height: 0.94;
-  letter-spacing: -0.07em;
-}
-
-.welcome-story div>p:last-child {
-  max-width: 34rem;
-  margin: 1.5rem 0 0;
-  color: #eee7fb;
-  font-size: 1.08rem;
-  line-height: 1.7;
-}
-
-.story-orbit {
-  position: absolute;
-  right: -9rem;
-  bottom: -11rem;
-  width: 34rem;
-  height: 34rem;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 50%;
-}
-
-.story-orbit span {
-  position: absolute;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 50%;
-  inset: 15%;
-}
-
-.story-orbit span:nth-child(2) {
-  inset: 30%;
-}
-
-.story-orbit span:nth-child(3) {
-  inset: 45%;
-  background: rgb(255 255 255 / 12%);
-}
-
-.auth-panel {
-  display: grid;
-  min-height: 100vh;
-  place-items: center;
-  padding: 2rem;
-}
-
-.auth-card {
-  width: min(100%, 28rem);
-  padding: clamp(1.5rem, 4vw, 2.5rem);
-  border: 1px solid #e4e4e7;
-  border-radius: 1.5rem;
-  background: rgb(255 255 255 / 92%);
-  box-shadow: 0 24px 70px rgb(24 24 27 / 10%);
-  backdrop-filter: blur(16px);
-}
-
-.auth-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-bottom: 2rem;
-  padding: 0.25rem;
-  border-radius: 0.75rem;
-  background: #f4f4f5;
-}
-
-.auth-tabs button {
-  padding: 0.7rem 0.9rem;
-  border: 0;
-  border-radius: 0.55rem;
-  color: #71717a;
-  background: transparent;
-  font-weight: 700;
-}
-
-.auth-tabs button[aria-selected="true"] {
-  color: #3f2b74;
-  background: #fff;
-  box-shadow: 0 2px 8px rgb(24 24 27 / 8%);
-}
-
-.auth-card form,
 .dialog-content form {
   display: grid;
   gap: 1.1rem;
@@ -367,11 +234,6 @@ button {
   padding: 0.75rem;
   border-radius: 0.7rem;
   background: #fef3f2;
-}
-
-.auth-submit {
-  width: 100%;
-  margin-top: 0.4rem;
 }
 
 .loading-screen {
@@ -806,29 +668,6 @@ button {
 }
 
 @media (max-width: 800px) {
-  .welcome-shell {
-    grid-template-columns: 1fr;
-  }
-
-  .welcome-story {
-    min-height: 19rem;
-    padding: 2rem;
-  }
-
-  .welcome-story h1 {
-    max-width: 12ch;
-    font-size: clamp(2.5rem, 12vw, 4rem);
-  }
-
-  .welcome-story div>p:last-child {
-    display: none;
-  }
-
-  .auth-panel {
-    min-height: auto;
-    padding: 2rem 1rem;
-  }
-
   .dashboard-header {
     align-items: flex-start;
     flex-direction: column;
