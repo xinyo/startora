@@ -19,11 +19,11 @@ void i18n.use(initReactI18next).init({
         auth: {
           brand: "Startora",
           heading: "Your apps, one clean start.",
-          intro: "Sign in to open and manage the tools you use every day.",
+          intro: "Manage the tools you use every day.",
           loginTab: "Log in",
           registerTab: "Create account",
           username: "Username",
-          usernamePlaceholder: "your.username",
+          usernamePlaceholder: "3–50 characters, case-insensitive",
           password: "Password",
           passwordPlaceholder: "At least {{min}} characters",
           login: "Log in",

@@ -133,8 +133,11 @@ button {
   padding: clamp(2rem, 6vw, 5rem);
   color: var(--color-text-white);
   background:
-    linear-gradient(145deg, rgb(16 24 40 / 22%), transparent 55%),
-    linear-gradient(135deg, #53389e, #7f56d9 55%, #9e77ed);
+    linear-gradient(145deg, rgb(0 0 0 / 22%), transparent 55%),
+    linear-gradient(135deg,
+      var(--color-brand-800),
+      var(--color-brand-600) 55%,
+      var(--color-brand-500));
 }
 
 .brand-mark {
@@ -744,7 +747,6 @@ button {
 }
 
 .dialog-modal {
-  width: min(100%, 32rem);
   border-radius: 1.25rem;
   outline: none;
   background: #fff;

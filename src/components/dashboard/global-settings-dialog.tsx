@@ -77,7 +77,7 @@ export function GlobalSettingsDialog({
             </button>
           </div>
 
-          <div className="settings-list">
+          <div className="settings-list mb-8">
             {!capabilities.statusChecksSupported && (
               <p className="dialog-copy">{t("settings.demoUnavailable")}</p>
             )}
