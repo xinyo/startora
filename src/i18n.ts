@@ -69,6 +69,8 @@ void i18n.use(initReactI18next).init({
         },
         settings: {
           title: "Global settings",
+          switchToDarkMode: "Switch to dark mode",
+          switchToLightMode: "Switch to light mode",
           allowPrivate: "Check private network addresses",
           allowPrivateHint:
             "Allow this account to check private and loopback services from the Startora server.",
@@ -80,6 +82,13 @@ void i18n.use(initReactI18next).init({
           demoUnavailable:
             "Status settings are disabled because the browser-only demo has no backend checker.",
           saveFailed: "The settings could not be saved. Please try again.",
+        },
+        footer: {
+          links: "Startora links",
+          github: "GitHub",
+          githubAria: "Open Startora on GitHub",
+          dockerHub: "Docker Hub",
+          dockerHubAria: "Open Startora on Docker Hub",
         },
         appForm: {
           createTitle: "Add an app",

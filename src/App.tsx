@@ -2,6 +2,7 @@ import AppLogo from "@/assets/logo-group.svg";
 import { DEFAULT_ICON_NAME, getIconUrl, loadIconUrl } from "@/assets/registry";
 import { Button } from "@/components/base/buttons/button";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
+import { Footer } from "@/components/application/footer";
 import { AppEditorDialog } from "@/components/dashboard/app-editor-dialog";
 import { CategorySection } from "@/components/dashboard/category-section";
 import type { CategoryDropPlacement } from "@/components/dashboard/category-section";
@@ -628,7 +629,8 @@ function App() {
   };
 
   return (
-    <main className="dashboard-shell">
+    <>
+      <main className="dashboard-shell">
       <header className="dashboard-header">
         <div>
           <img className="eyebrow-logo mb-5" src={AppLogo}></img>
@@ -746,11 +748,13 @@ function App() {
         isOpen={categoriesOpen}
         onOpenChange={setCategoriesOpen}
       />
-      <GlobalSettingsDialog
-        isOpen={settingsOpen}
-        onOpenChange={setSettingsOpen}
-      />
-    </main>
+        <GlobalSettingsDialog
+          isOpen={settingsOpen}
+          onOpenChange={setSettingsOpen}
+        />
+      </main>
+      <Footer />
+    </>
   );
 }
 

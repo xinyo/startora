@@ -280,7 +280,55 @@ button {
   width: min(100% - 2rem, 78rem);
   min-height: 100vh;
   margin: 0 auto;
-  padding: 5vh 0;
+  padding: 5vh 0 calc(5vh + 60px);
+}
+
+.dashboard-footer {
+  position: fixed;
+  z-index: 20;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 60px;
+  backdrop-filter: blur(10px);
+}
+
+.dashboard-footer-links {
+  display: flex;
+  width: min(100% - 2rem, 78rem);
+  height: 100%;
+  margin: 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.25rem;
+}
+
+.dashboard-footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 0.4rem;
+  color: var(--color-text-quaternary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dashboard-footer-link:hover {
+  color: var(--color-text-primary);
+}
+
+.dashboard-footer-link:focus-visible {
+  outline: 3px solid color-mix(in srgb,
+      var(--color-focus-ring) 35%,
+      var(--color-transparent));
+  outline-offset: 3px;
+}
+
+.dashboard-footer-link svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
 }
 
 .dashboard-header {
@@ -550,6 +598,26 @@ button {
 
 .settings-list>* {
   max-width: 100%;
+}
+
+.theme-setting {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.theme-setting-icon {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: 0 0 1.5rem;
+  place-items: center;
+  color: var(--color-fg-secondary);
+}
+
+.theme-setting-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 .app-card-dropdown {
@@ -928,4 +996,10 @@ button {
   box-shadow: 0 0 0 2px color-mix(in srgb,
       var(--color-focus-ring) 25%,
       var(--color-transparent));
+}
+
+.dark-mode {
+  .eyebrow-logo {
+    filter: brightness(0) invert(1);
+  }
 }

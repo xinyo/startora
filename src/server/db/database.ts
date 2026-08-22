@@ -94,6 +94,13 @@ const migrations = [
       ) STRICT;
     `,
   },
+  {
+    version: 5,
+    sql: `
+      ALTER TABLE user_settings ADD COLUMN dark_mode INTEGER NOT NULL DEFAULT 0
+        CHECK(dark_mode IN (0, 1));
+    `,
+  },
 ] as const;
 
 export function openDatabase(databasePath: string): SqliteDatabase {

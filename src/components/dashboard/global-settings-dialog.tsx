@@ -3,7 +3,9 @@ import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/base/buttons/button";
 import { Toggle } from "@/components/base/toggle/toggle";
+import { useTheme } from "@/hooks/use-theme";
 import { useAppStore } from "@/store";
+import { Moon01, Sun } from "@untitledui/icons";
 
 interface GlobalSettingsDialogProps {
   isOpen: boolean;
@@ -19,8 +21,10 @@ export function GlobalSettingsDialog({
   const capabilities = useAppStore((state) => state.settingsCapabilities);
   const updateSettings = useAppStore((state) => state.updateSettings);
   const refreshAppStatuses = useAppStore((state) => state.refreshAppStatuses);
+  const { setTheme } = useTheme();
   const [allowPrivate, setAllowPrivate] = useState(false);
   const [allowInsecureTls, setAllowInsecureTls] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
 
@@ -28,8 +32,28 @@ export function GlobalSettingsDialog({
     if (!isOpen) return;
     setAllowPrivate(settings.allowPrivateStatusChecks);
     setAllowInsecureTls(settings.allowInsecureStatusTls);
+    setDarkMode(settings.darkMode);
+    setTheme(settings.darkMode ? "dark" : "light");
     setSaveFailed(false);
-  }, [isOpen, settings]);
+  }, [isOpen, settings, setTheme]);
+
+  const closeWithoutSaving = () => {
+    setTheme(settings.darkMode ? "dark" : "light");
+    onOpenChange(false);
+  };
+
+  const handleOpenChange = (nextIsOpen: boolean) => {
+    if (nextIsOpen) {
+      onOpenChange(true);
+      return;
+    }
+    closeWithoutSaving();
+  };
+
+  const handleThemeChange = (nextDarkMode: boolean) => {
+    setDarkMode(nextDarkMode);
+    setTheme(nextDarkMode ? "dark" : "light");
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -38,6 +62,7 @@ export function GlobalSettingsDialog({
       await updateSettings({
         allowPrivateStatusChecks: allowPrivate,
         allowInsecureStatusTls: allowInsecureTls,
+        darkMode,
       });
       onOpenChange(false);
       if (
@@ -58,7 +83,7 @@ export function GlobalSettingsDialog({
   return (
     <ModalOverlay
       isOpen={isOpen}
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
       isDismissable={!saving}
       className="dialog-overlay"
     >
@@ -71,13 +96,32 @@ export function GlobalSettingsDialog({
               type="button"
               aria-label={t("common.close")}
               disabled={saving}
-              onClick={() => onOpenChange(false)}
+              onClick={closeWithoutSaving}
             >
               ×
             </button>
           </div>
 
           <div className="settings-list mb-8">
+            <div className="theme-setting">
+              <Toggle
+                size="md"
+                isSelected={darkMode}
+                onChange={handleThemeChange}
+                label={t(
+                  darkMode
+                    ? "settings.switchToLightMode"
+                    : "settings.switchToDarkMode",
+                )}
+              />
+              <span
+                className="theme-setting-icon"
+                data-theme-mode={darkMode ? "dark" : "light"}
+                aria-hidden="true"
+              >
+                {darkMode ? <Sun /> : <Moon01 />}
+              </span>
+            </div>
             {!capabilities.statusChecksSupported && (
               <p className="dialog-copy">{t("settings.demoUnavailable")}</p>
             )}
@@ -116,15 +160,11 @@ export function GlobalSettingsDialog({
             <Button
               color="secondary"
               isDisabled={saving}
-              onPress={() => onOpenChange(false)}
+              onPress={closeWithoutSaving}
             >
               {t("common.cancel")}
             </Button>
-            <Button
-              isLoading={saving}
-              isDisabled={statusSettingsDisabled}
-              onPress={() => void handleSave()}
-            >
+            <Button isLoading={saving} onPress={() => void handleSave()}>
               {t(saving ? "common.saving" : "common.save")}
             </Button>
           </div>

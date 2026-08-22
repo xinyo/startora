@@ -6,9 +6,15 @@ import type {
   SessionRecord,
   UserRecord,
 } from "@/shared/persistence";
+import type { UserSettings } from "@/types/contracts";
 
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const LEGACY_TIMESTAMP = "1970-01-01T00:00:00Z";
+const DEFAULT_SETTINGS: UserSettings = {
+  allowPrivateStatusChecks: false,
+  allowInsecureStatusTls: false,
+  darkMode: false,
+};
 
 interface LocalDatabase {
   version: typeof DATABASE_VERSION;
@@ -19,6 +25,7 @@ interface LocalDatabase {
   userIds: number[];
   appsById: Record<number, AppRecord>;
   categoriesById: Record<number, CategoryRecord>;
+  settingsByUserId: Record<number, UserSettings>;
   sessionsByTokenHash: Record<string, SessionRecord>;
   activeSessionToken: string | null;
 }
@@ -33,6 +40,7 @@ function emptyDatabase(): LocalDatabase {
     userIds: [],
     appsById: {},
     categoriesById: {},
+    settingsByUserId: {},
     sessionsByTokenHash: {},
     activeSessionToken: null,
   };
@@ -97,6 +105,15 @@ function isSession(value: unknown): value is SessionRecord {
   );
 }
 
+function isSettings(value: unknown): value is UserSettings {
+  return (
+    isRecord(value) &&
+    typeof value.allowPrivateStatusChecks === "boolean" &&
+    typeof value.allowInsecureStatusTls === "boolean" &&
+    typeof value.darkMode === "boolean"
+  );
+}
+
 function isDatabase(value: unknown): value is LocalDatabase {
   return (
     isRecord(value) &&
@@ -112,11 +129,31 @@ function isDatabase(value: unknown): value is LocalDatabase {
     Object.values(value.appsById).every(isApp) &&
     isRecord(value.categoriesById) &&
     Object.values(value.categoriesById).every(isCategory) &&
+    isRecord(value.settingsByUserId) &&
+    Object.entries(value.settingsByUserId).every(
+      ([userId, settings]) =>
+        isPositiveInteger(Number(userId)) && isSettings(settings),
+    ) &&
     isRecord(value.sessionsByTokenHash) &&
     Object.values(value.sessionsByTokenHash).every(isSession) &&
     (value.activeSessionToken === null ||
       typeof value.activeSessionToken === "string")
   );
+}
+
+function migrateVersionTwo(value: unknown): LocalDatabase {
+  if (!isRecord(value) || value.version !== 2) {
+    throw requestFailed("The demo database is corrupt or unsupported.");
+  }
+  const migrated: unknown = {
+    ...value,
+    version: DATABASE_VERSION,
+    settingsByUserId: {},
+  };
+  if (!isDatabase(migrated)) {
+    throw requestFailed("The demo database is corrupt or unsupported.");
+  }
+  return migrated;
 }
 
 function requestFailed(message: string): ServiceError {
@@ -269,6 +306,8 @@ function migrateVersionOne(value: unknown): LocalDatabase {
 export interface LocalStoragePersistence extends Persistence {
   getActiveSessionToken(): string | null;
   setActiveSessionToken(token: string | null): void;
+  getUserSettings(userId: number): UserSettings;
+  setUserSettings(userId: number, settings: UserSettings): void;
 }
 
 export function createLocalStoragePersistence(
@@ -295,6 +334,9 @@ export function createLocalStoragePersistence(
     }
     if (isDatabase(parsed)) {
       return parsed;
+    }
+    if (isRecord(parsed) && parsed.version === 2) {
+      return migrateVersionTwo(parsed);
     }
     return migrateVersionOne(parsed);
   };
@@ -335,6 +377,16 @@ export function createLocalStoragePersistence(
     setActiveSessionToken(token) {
       persistence.transaction(() => {
         current().activeSessionToken = token;
+      });
+    },
+    getUserSettings(userId) {
+      return persistence.transaction(() => ({
+        ...(current().settingsByUserId[userId] ?? DEFAULT_SETTINGS),
+      }));
+    },
+    setUserSettings(userId, settings) {
+      persistence.transaction(() => {
+        current().settingsByUserId[userId] = { ...settings };
       });
     },
 

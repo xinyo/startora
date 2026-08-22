@@ -49,11 +49,13 @@ export interface AppStatusSnapshot {
 export interface UserSettings {
   allowPrivateStatusChecks: boolean;
   allowInsecureStatusTls: boolean;
+  darkMode: boolean;
 }
 
 export interface UserSettingsInput {
   allowPrivateStatusChecks: boolean;
   allowInsecureStatusTls: boolean;
+  darkMode: boolean;
 }
 
 export interface SettingsCapabilities {

@@ -261,19 +261,33 @@ export function createDemoApi(
       service.categories.reorder(authenticatedUser().id, orderedIds);
     },
     async getSettings() {
-      authenticatedUser();
+      const user = authenticatedUser();
       return {
-        settings: {
-          allowPrivateStatusChecks: false,
-          allowInsecureStatusTls: false,
-        },
+        settings: persistence.getUserSettings(user.id),
         capabilities: {
           statusChecksSupported: false,
           privateStatusChecksAllowedByServer: false,
         },
       };
     },
-    async updateSettings() {
+    async updateSettings(input) {
+      const user = authenticatedUser();
+      if (
+        typeof input.allowPrivateStatusChecks !== "boolean" ||
+        typeof input.allowInsecureStatusTls !== "boolean" ||
+        typeof input.darkMode !== "boolean"
+      ) {
+        throw new ServiceError(
+          400,
+          "SETTINGS_INVALID",
+          "Settings are invalid.",
+        );
+      }
+      persistence.setUserSettings(user.id, {
+        allowPrivateStatusChecks: false,
+        allowInsecureStatusTls: false,
+        darkMode: input.darkMode,
+      });
       return this.getSettings();
     },
   };

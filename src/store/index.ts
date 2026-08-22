@@ -58,6 +58,7 @@ interface AppStore {
 const defaultSettings: UserSettings = {
   allowPrivateStatusChecks: false,
   allowInsecureStatusTls: false,
+  darkMode: false,
 };
 
 const defaultSettingsCapabilities: SettingsCapabilities = {

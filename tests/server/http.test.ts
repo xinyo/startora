@@ -252,6 +252,7 @@ describe("Express HTTP adapter", () => {
           settings: {
             allowPrivateStatusChecks: false,
             allowInsecureStatusTls: false,
+            darkMode: false,
           },
           capabilities: {
             statusChecksSupported: true,
@@ -267,12 +268,14 @@ describe("Express HTTP adapter", () => {
       .send({
         allowPrivateStatusChecks: true,
         allowInsecureStatusTls: true,
+        darkMode: true,
       })
       .expect(200)
       .expect(({ body }) => {
         expect(body.settings).toEqual({
           allowPrivateStatusChecks: true,
           allowInsecureStatusTls: true,
+          darkMode: true,
         });
       });
 

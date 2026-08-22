@@ -59,6 +59,7 @@ describe("app status module", () => {
       settingsModule(() => ({
         allowPrivateStatusChecks: false,
         allowInsecureStatusTls: false,
+        darkMode: false,
       })),
       {
         resolve: async () => [{ address: "1.1.1.1", family: 4 }],
@@ -86,6 +87,7 @@ describe("app status module", () => {
     let accountSettings: UserSettings = {
       allowPrivateStatusChecks: false,
       allowInsecureStatusTls: false,
+      darkMode: false,
     };
     let currentApps = [
       { ...baseApp, url: "http://192.168.1.20/service" },
@@ -189,6 +191,7 @@ describe("app status module", () => {
         () => ({
           allowPrivateStatusChecks: true,
           allowInsecureStatusTls: false,
+          darkMode: false,
         }),
         true,
       ),
@@ -210,6 +213,7 @@ describe("app status module", () => {
       settingsModule(() => ({
         allowPrivateStatusChecks: false,
         allowInsecureStatusTls: false,
+        darkMode: false,
       })),
       {
         clock: { now: () => now },
@@ -247,6 +251,7 @@ describe("app status module", () => {
       settingsModule(() => ({
         allowPrivateStatusChecks: false,
         allowInsecureStatusTls: false,
+        darkMode: false,
       })),
       {
         resolve: async () => [{ address: "1.1.1.1", family: 4 }],
@@ -274,6 +279,7 @@ describe("app status module", () => {
       settingsModule(() => ({
         allowPrivateStatusChecks: false,
         allowInsecureStatusTls: false,
+        darkMode: false,
       })),
       {
         timeoutMs: 50,
@@ -302,6 +308,7 @@ describe("app status module", () => {
       settingsModule(() => ({
         allowPrivateStatusChecks: false,
         allowInsecureStatusTls: false,
+        darkMode: false,
       })),
       {
         maxCacheEntries: 1,

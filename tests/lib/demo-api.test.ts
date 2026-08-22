@@ -158,12 +158,68 @@ describe("demo data client", () => {
       settings: {
         allowPrivateStatusChecks: false,
         allowInsecureStatusTls: false,
+        darkMode: false,
       },
       capabilities: {
         statusChecksSupported: false,
         privateStatusChecksAllowedByServer: false,
       },
     });
+  });
+
+  it("persists dark mode in localStorage and isolates it by account", async () => {
+    const storage = new MemoryStorage();
+    const client = createClient(storage);
+    await client.register("First.User", "password-one");
+
+    await expect(
+      client.updateSettings({
+        allowPrivateStatusChecks: true,
+        allowInsecureStatusTls: true,
+        darkMode: true,
+      }),
+    ).resolves.toEqual({
+      settings: {
+        allowPrivateStatusChecks: false,
+        allowInsecureStatusTls: false,
+        darkMode: true,
+      },
+      capabilities: {
+        statusChecksSupported: false,
+        privateStatusChecksAllowedByServer: false,
+      },
+    });
+
+    await client.logout();
+    await client.register("Second.User", "password-two");
+    expect((await client.getSettings()).settings.darkMode).toBe(false);
+
+    await client.logout();
+    const reloadedClient = createClient(storage);
+    await reloadedClient.login("First.User", "password-one");
+    expect((await reloadedClient.getSettings()).settings.darkMode).toBe(true);
+  });
+
+  it("migrates the previous demo database version with light mode defaults", async () => {
+    const storage = new MemoryStorage();
+    const client = createClient(storage);
+    await client.register("Version.Two", "password-one");
+    const previous = JSON.parse(storage.getItem(storageKey)!) as Record<
+      string,
+      any
+    >;
+    previous.version = 2;
+    delete previous.settingsByUserId;
+    storage.setItem(storageKey, JSON.stringify(previous));
+
+    const migratedClient = createClient(storage);
+    expect((await migratedClient.getSettings()).settings.darkMode).toBe(false);
+    const migrated = JSON.parse(storage.getItem(storageKey)!) as Record<
+      string,
+      any
+    >;
+    expect(migrated.version).toBe(3);
+    expect(migrated.settingsByUserId).toEqual({});
   });
 
   it("migrates legacy v1 credentials, sessions, and missing app order", async () => {
@@ -227,7 +283,7 @@ describe("demo data client", () => {
       string,
       any
     >;
-    expect(migrated.version).toBe(2);
+    expect(migrated.version).toBe(3);
     expect(
       Object.values(migrated.appsById)
         .filter((app: any) => app.categoryId === 1)

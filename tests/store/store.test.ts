@@ -91,6 +91,7 @@ function resetStore(): void {
     settings: {
       allowPrivateStatusChecks: false,
       allowInsecureStatusTls: false,
+      darkMode: false,
     },
     settingsCapabilities: {
       statusChecksSupported: true,
@@ -107,6 +108,7 @@ describe("Zustand app store", () => {
       settings: {
         allowPrivateStatusChecks: false,
         allowInsecureStatusTls: false,
+        darkMode: false,
       },
       capabilities: {
         statusChecksSupported: true,
@@ -306,6 +308,7 @@ describe("Zustand app store", () => {
       settings: {
         allowPrivateStatusChecks: true,
         allowInsecureStatusTls: true,
+        darkMode: true,
       },
       capabilities: {
         statusChecksSupported: true,
@@ -316,11 +319,13 @@ describe("Zustand app store", () => {
     await useAppStore.getState().updateSettings({
       allowPrivateStatusChecks: true,
       allowInsecureStatusTls: true,
+      darkMode: true,
     });
     expect(useAppStore.getState()).toMatchObject({
       settings: {
         allowPrivateStatusChecks: true,
         allowInsecureStatusTls: true,
+        darkMode: true,
       },
       settingsCapabilities: {
         privateStatusChecksAllowedByServer: true,
