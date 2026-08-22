@@ -129,7 +129,7 @@ export function AppEditorDialog({
       isDismissable
       className="dialog-overlay"
     >
-      <Modal className="dialog-modal">
+      <Modal className="dialog-modal editor-dialog-modal">
         <Dialog
           aria-label={t(appItem ? "appForm.editTitle" : "appForm.createTitle")}
           className="dialog-content"

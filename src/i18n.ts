@@ -88,7 +88,7 @@ void i18n.use(initReactI18next).init({
           namePlaceholder: "Figma",
           icon: "Icon",
           iconSearch: "Search icons",
-          iconSearchPlaceholder: "Search by icon name",
+          iconSearchPlaceholder: "Type to search for an icon",
           iconEmptyPrompt: "Type to search for an icon.",
           iconResults: "{{count}} icons found",
           iconNoResults: "No matching icon. The default icon is selected.",
