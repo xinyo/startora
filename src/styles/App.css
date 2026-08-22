@@ -88,16 +88,11 @@ body {
   margin: 0;
   color: var(--color-text-primary);
   background:
-    radial-gradient(
-      circle at 15% 10%,
-      color-mix(
-          in srgb,
-          var(--color-brand-500) 10%,
-          var(--color-transparent)
-        )
-        0%,
-      var(--color-transparent) 30rem
-    ),
+    radial-gradient(circle at 15% 10%,
+      color-mix(in srgb,
+        var(--color-brand-500) 10%,
+        var(--color-transparent)) 0%,
+      var(--color-transparent) 30rem),
     var(--color-bg-secondary);
   --app-card-padding: 1.15rem;
 }
@@ -115,6 +110,7 @@ button {
 .eyebrow-logo {
   height: 20px;
 }
+
 .dialog-content form {
   display: grid;
   gap: 1.1rem;
@@ -126,6 +122,7 @@ button {
   color: var(--color-text-secondary);
   font-size: 0.9rem;
   font-weight: 700;
+  width: min(500px, 80vw);
 }
 
 .field input,
@@ -147,12 +144,9 @@ button {
 .field input:focus,
 .field select:focus {
   border-color: var(--color-border-brand);
-  box-shadow: 0 0 0 3px
-    color-mix(
-      in srgb,
+  box-shadow: 0 0 0 3px color-mix(in srgb,
       var(--color-focus-ring) 14%,
-      var(--color-transparent)
-    );
+      var(--color-transparent));
 }
 
 .field input[aria-invalid="true"],
@@ -220,21 +214,15 @@ button {
 .icon-selector-option[aria-checked="true"] {
   border-color: var(--color-border-brand_alt);
   background: var(--color-bg-brand-secondary);
-  box-shadow: 0 0 0 2px
-    color-mix(
-      in srgb,
+  box-shadow: 0 0 0 2px color-mix(in srgb,
       var(--color-focus-ring) 16%,
-      var(--color-transparent)
-    );
+      var(--color-transparent));
 }
 
 .icon-selector-option:focus-visible {
-  outline: 3px solid
-    color-mix(
-      in srgb,
+  outline: 3px solid color-mix(in srgb,
       var(--color-focus-ring) 30%,
-      var(--color-transparent)
-    );
+      var(--color-transparent));
   outline-offset: 1px;
 }
 
@@ -349,11 +337,9 @@ button {
   border: 1px dashed var(--color-border-brand);
   border-radius: 1.5rem;
   text-align: center;
-  background: color-mix(
-    in srgb,
-    var(--color-bg-primary) 75%,
-    var(--color-transparent)
-  );
+  background: color-mix(in srgb,
+      var(--color-bg-primary) 75%,
+      var(--color-transparent));
 }
 
 .empty-icon {
@@ -391,11 +377,9 @@ button {
   padding: var(--app-card-padding);
   border: 1px solid var(--color-border-secondary);
   border-radius: 1.1rem;
-  background: color-mix(
-    in srgb,
-    var(--color-bg-primary) 88%,
-    var(--color-transparent)
-  );
+  background: color-mix(in srgb,
+      var(--color-bg-primary) 88%,
+      var(--color-transparent));
   box-shadow: var(--shadow-md);
   transition:
     transform 150ms ease,
@@ -437,12 +421,9 @@ button {
   width: 4px;
   border-radius: 999px;
   background: var(--color-bg-brand-solid);
-  box-shadow: 0 0 0 3px
-    color-mix(
-      in srgb,
+  box-shadow: 0 0 0 3px color-mix(in srgb,
       var(--color-focus-ring) 18%,
-      var(--color-transparent)
-    );
+      var(--color-transparent));
   content: "";
 }
 
@@ -465,12 +446,9 @@ button {
 
 .app-link:focus-visible {
   border-radius: 0.6rem;
-  outline: 3px solid
-    color-mix(
-      in srgb,
+  outline: 3px solid color-mix(in srgb,
       var(--color-focus-ring) 35%,
-      var(--color-transparent)
-    );
+      var(--color-transparent));
   outline-offset: 4px;
 }
 
@@ -601,12 +579,9 @@ button {
 }
 
 .app-card-drag-handle:focus-visible {
-  outline: 3px solid
-    color-mix(
-      in srgb,
+  outline: 3px solid color-mix(in srgb,
       var(--color-focus-ring) 35%,
-      var(--color-transparent)
-    );
+      var(--color-transparent));
   outline-offset: 2px;
 }
 
@@ -649,11 +624,9 @@ button {
   display: grid;
   overflow-y: auto;
   padding: 1rem;
-  background: color-mix(
-    in srgb,
-    var(--color-bg-overlay) 58%,
-    var(--color-transparent)
-  );
+  background: color-mix(in srgb,
+      var(--color-bg-overlay) 58%,
+      var(--color-transparent));
   backdrop-filter: blur(6px);
   inset: 0;
   place-items: center;
@@ -764,17 +737,12 @@ button {
 
 .category-section--drop-target {
   border-color: var(--color-border-brand);
-  background: color-mix(
-    in srgb,
-    var(--color-bg-brand-secondary) 55%,
-    var(--color-transparent)
-  );
-  box-shadow: 0 0 0 3px
-    color-mix(
-      in srgb,
+  background: color-mix(in srgb,
+      var(--color-bg-brand-secondary) 55%,
+      var(--color-transparent));
+  box-shadow: 0 0 0 3px color-mix(in srgb,
       var(--color-focus-ring) 10%,
-      var(--color-transparent)
-    );
+      var(--color-transparent));
 }
 
 .category-section-heading {
@@ -830,12 +798,9 @@ button {
   height: 3px;
   border-radius: 999px;
   background: var(--color-bg-brand-solid);
-  box-shadow: 0 0 0 3px
-    color-mix(
-      in srgb,
+  box-shadow: 0 0 0 3px color-mix(in srgb,
       var(--color-focus-ring) 12%,
-      var(--color-transparent)
-    );
+      var(--color-transparent));
 }
 
 .category-section--category-drop-before::before {
@@ -860,11 +825,9 @@ button {
 
 .category-section--drop-target .category-section-grid:empty {
   border-color: var(--color-border-brand);
-  background: color-mix(
-    in srgb,
-    var(--color-bg-primary) 65%,
-    var(--color-transparent)
-  );
+  background: color-mix(in srgb,
+      var(--color-bg-primary) 65%,
+      var(--color-transparent));
 }
 
 /* ── Manage Categories Dialog ── */
@@ -888,12 +851,9 @@ button {
 .category-add-input:focus {
   border-color: var(--color-border-brand);
   ring: 2px solid var(--color-focus-ring);
-  box-shadow: 0 0 0 2px
-    color-mix(
-      in srgb,
+  box-shadow: 0 0 0 2px color-mix(in srgb,
       var(--color-focus-ring) 25%,
-      var(--color-transparent)
-    );
+      var(--color-transparent));
 }
 
 .category-list {
@@ -939,12 +899,9 @@ button {
   font-weight: 500;
   outline: none;
   font-family: inherit;
-  box-shadow: 0 0 0 2px
-    color-mix(
-      in srgb,
+  box-shadow: 0 0 0 2px color-mix(in srgb,
       var(--color-focus-ring) 25%,
-      var(--color-transparent)
-    );
+      var(--color-transparent));
 }
 
 /* ── Category Select in App Form ── */
@@ -964,10 +921,7 @@ button {
 
 .category-select:focus {
   border-color: var(--color-border-brand);
-  box-shadow: 0 0 0 2px
-    color-mix(
-      in srgb,
+  box-shadow: 0 0 0 2px color-mix(in srgb,
       var(--color-focus-ring) 25%,
-      var(--color-transparent)
-    );
+      var(--color-transparent));
 }
