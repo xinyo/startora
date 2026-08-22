@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseBooleanWithDefault,
   parseOptionalBoolean,
   parseOptionalOrigin,
   parseTrustProxy,
@@ -12,6 +13,15 @@ describe("server configuration", () => {
     expect(parseOptionalOrigin("https://startora.example/path")).toBe(
       "https://startora.example",
     );
+  });
+
+  it("parses booleans with a secure default", () => {
+    expect(
+      parseBooleanWithDefault(undefined, "STATUS_CHECK_ALLOW_PRIVATE_NETWORKS", false),
+    ).toBe(false);
+    expect(
+      parseBooleanWithDefault("true", "STATUS_CHECK_ALLOW_PRIVATE_NETWORKS", false),
+    ).toBe(true);
   });
 
   it("parses optional boolean values strictly", () => {

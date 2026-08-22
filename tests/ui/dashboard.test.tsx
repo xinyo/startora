@@ -41,6 +41,8 @@ vi.mock("@/lib/api", () => {
       register: vi.fn(),
       logout: vi.fn(),
       listApps: vi.fn(),
+      getAppStatuses: vi.fn(),
+      refreshAppStatuses: vi.fn(),
       createApp: vi.fn(),
       updateApp: vi.fn(),
       deleteApp: vi.fn(),
@@ -50,6 +52,8 @@ vi.mock("@/lib/api", () => {
       updateCategory: vi.fn(),
       deleteCategory: vi.fn(),
       reorderCategories: vi.fn(),
+      getSettings: vi.fn(),
+      updateSettings: vi.fn(),
     },
   };
 });
@@ -136,6 +140,16 @@ function setAuthenticated(
       categories.map((category) => [category.id, category]),
     ),
     categoryIds: categories.map((category) => category.id),
+    statusesByAppId: {},
+    statusRefreshInProgress: false,
+    settings: {
+      allowPrivateStatusChecks: false,
+      allowInsecureStatusTls: false,
+    },
+    settingsCapabilities: {
+      statusChecksSupported: true,
+      privateStatusChecksAllowedByServer: false,
+    },
     errorCode: null,
     initialized: true,
   });
@@ -154,6 +168,28 @@ async function chooseDashboardAction(
 describe("dashboard UI", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    vi.mocked(api.refreshAppStatuses).mockResolvedValue({
+      statuses: [],
+      refreshInProgress: false,
+    });
+    vi.mocked(api.getAppStatuses).mockResolvedValue({
+      statuses: [],
+      refreshInProgress: false,
+    });
+    vi.mocked(api.getSettings).mockResolvedValue({
+      settings: {
+        allowPrivateStatusChecks: false,
+        allowInsecureStatusTls: false,
+      },
+      capabilities: {
+        statusChecksSupported: true,
+        privateStatusChecksAllowedByServer: false,
+      },
+    });
     setAuthenticated();
   });
 
@@ -176,6 +212,102 @@ describe("dashboard UI", () => {
         getIconUrl(DEFAULT_ICON_NAME),
       );
     });
+  });
+
+  it("shows translated accessible service states beside the address", async () => {
+    setAuthenticated([firstApp]);
+    const status = {
+      appId: firstApp.id,
+      url: firstApp.url,
+      state: "available" as const,
+      checkedAt: "2026-08-21T00:00:00Z",
+    };
+    useAppStore.setState({ statusesByAppId: { 1: status } });
+    vi.mocked(api.refreshAppStatuses).mockResolvedValue({
+      statuses: [status],
+      refreshInProgress: false,
+    });
+    renderWithProviders(<App />);
+
+    const link = screen.getByRole("link", { name: "Open Missing icon app" });
+    expect(link).toHaveAccessibleDescription("Service available");
+    const addressRow = screen.getByText("example.com").closest("span");
+    expect(addressRow?.querySelector(".app-status-dot--available")).toBeVisible();
+  });
+
+  it("refreshes on mount and when the page becomes visible", async () => {
+    setAuthenticated([firstApp]);
+    renderWithProviders(<App />);
+    await waitFor(() => expect(api.refreshAppStatuses).toHaveBeenCalledTimes(1));
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "hidden",
+    });
+    fireEvent(document, new Event("visibilitychange"));
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    fireEvent(document, new Event("visibilitychange"));
+
+    await waitFor(() => expect(api.refreshAppStatuses).toHaveBeenCalledTimes(2));
+  });
+
+  it("saves global status settings and disables them in demo capability mode", async () => {
+    useAppStore.setState({
+      settingsCapabilities: {
+        statusChecksSupported: true,
+        privateStatusChecksAllowedByServer: true,
+      },
+    });
+    vi.mocked(api.updateSettings).mockResolvedValue({
+      settings: {
+        allowPrivateStatusChecks: true,
+        allowInsecureStatusTls: true,
+      },
+      capabilities: {
+        statusChecksSupported: true,
+        privateStatusChecksAllowedByServer: true,
+      },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<App />);
+    await chooseDashboardAction(user, "Global settings");
+    let dialog = await screen.findByRole("dialog", { name: "Global settings" });
+    await user.click(
+      within(dialog).getByRole("switch", {
+        name: /Check private network addresses/,
+      }),
+    );
+    await user.click(
+      within(dialog).getByRole("switch", {
+        name: /Allow invalid HTTPS certificates/,
+      }),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      expect(api.updateSettings).toHaveBeenCalledWith({
+        allowPrivateStatusChecks: true,
+        allowInsecureStatusTls: true,
+      });
+    });
+
+    cleanup();
+    setAuthenticated();
+    useAppStore.setState({
+      settingsCapabilities: {
+        statusChecksSupported: false,
+        privateStatusChecksAllowedByServer: false,
+      },
+    });
+    renderWithProviders(<App />);
+    await chooseDashboardAction(user, "Global settings");
+    dialog = await screen.findByRole("dialog", { name: "Global settings" });
+    for (const toggle of within(dialog).getAllByRole("switch")) {
+      expect(toggle).toBeDisabled();
+    }
+    expect(within(dialog).getByText(/browser-only demo has no backend checker/i)).toBeVisible();
   });
 
   it("groups dashboard actions in an icon menu", async () => {

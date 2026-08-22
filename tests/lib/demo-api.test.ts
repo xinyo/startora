@@ -55,6 +55,7 @@ describe("demo data client", () => {
     const storage = new MemoryStorage();
 
     expect(selectDataClient("production")).toBe(httpApi);
+    expect(selectDataClient("server")).toBe(httpApi);
     expect(
       selectDataClient("demo", {
         storage,
@@ -142,6 +143,27 @@ describe("demo data client", () => {
     await client.register("Second.User", "password-two");
     expect(await client.listApps()).toHaveLength(3);
     expect(await client.listCategories()).toHaveLength(2);
+  });
+
+  it("reports demo apps unavailable and disables backend status settings", async () => {
+    const client = createClient(new MemoryStorage());
+    await client.register("Status.User", "password-one");
+
+    const snapshot = await client.refreshAppStatuses();
+    expect(snapshot.refreshInProgress).toBe(false);
+    expect(snapshot.statuses).toHaveLength(3);
+    expect(snapshot.statuses.every((status) => status.state === "unavailable"))
+      .toBe(true);
+    await expect(client.getSettings()).resolves.toEqual({
+      settings: {
+        allowPrivateStatusChecks: false,
+        allowInsecureStatusTls: false,
+      },
+      capabilities: {
+        statusChecksSupported: false,
+        privateStatusChecksAllowedByServer: false,
+      },
+    });
   });
 
   it("migrates legacy v1 credentials, sessions, and missing app order", async () => {

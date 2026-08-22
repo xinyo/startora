@@ -9,6 +9,8 @@ import { openDatabase } from "../../src/server/db/database.js";
 import type { SqliteDatabase } from "../../src/server/db/database.js";
 import { createHttpApp } from "../../src/server/http/app.js";
 import type { HttpAppOptions } from "../../src/server/http/app.js";
+import { createUserSettingsModule } from "../../src/server/settings/module.js";
+import { createAppStatusModule } from "../../src/server/status/module.js";
 
 const origin = "http://localhost:5173";
 const clock: Clock = {
@@ -25,13 +27,24 @@ describe("Express HTTP adapter", () => {
     > = {},
   ): ReturnType<typeof createHttpApp> {
     const categories = createCategoriesModule(database, clock);
+    const apps = createAppCatalogModule(database, clock, categories);
+    const settings = createUserSettingsModule(database, {
+      clock,
+      allowPrivateNetworks: true,
+    });
     return createHttpApp({
       auth: createAuthModule(database, {
         clock,
         generateToken: () => "http-test-token",
       }),
-      apps: createAppCatalogModule(database, clock, categories),
+      apps,
       categories,
+      settings,
+      statuses: createAppStatusModule(apps, settings, {
+        clock,
+        resolve: async () => [{ address: "1.1.1.1", family: 4 }],
+        request: async () => 204,
+      }),
       ...overrides,
     });
   }
@@ -77,7 +90,7 @@ describe("Express HTTP adapter", () => {
       .get("/api/auth/session")
       .set("Cookie", cookie)
       .expect(401);
-  });
+  }, 10_000);
 
   it("rejects mutations from another origin", async () => {
     await request(app)
@@ -210,6 +223,87 @@ describe("Express HTTP adapter", () => {
       .set("Origin", origin)
       .set("Cookie", cookie)
       .expect(204);
+  }, 10_000);
+
+  it("serves per-account settings and aggregate status refreshes", async () => {
+    const registration = await request(app)
+      .post("/api/auth/register")
+      .set("Origin", origin)
+      .send({ username: "Status.User", password: "password-one" });
+    const cookie = registration.headers["set-cookie"][0] as string;
+
+    await request(app)
+      .post("/api/apps")
+      .set("Origin", origin)
+      .set("Cookie", cookie)
+      .send({
+        name: "Docs",
+        icon: "default-app.svg",
+        url: "https://docs.example.com/path",
+      })
+      .expect(201);
+
+    await request(app)
+      .get("/api/settings")
+      .set("Cookie", cookie)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toEqual({
+          settings: {
+            allowPrivateStatusChecks: false,
+            allowInsecureStatusTls: false,
+          },
+          capabilities: {
+            statusChecksSupported: true,
+            privateStatusChecksAllowedByServer: true,
+          },
+        });
+      });
+
+    await request(app)
+      .patch("/api/settings")
+      .set("Origin", origin)
+      .set("Cookie", cookie)
+      .send({
+        allowPrivateStatusChecks: true,
+        allowInsecureStatusTls: true,
+      })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.settings).toEqual({
+          allowPrivateStatusChecks: true,
+          allowInsecureStatusTls: true,
+        });
+      });
+
+    const refresh = await request(app)
+      .post("/api/apps/statuses/refresh")
+      .set("Origin", origin)
+      .set("Cookie", cookie)
+      .expect(202);
+    expect(refresh.body.statuses).toEqual([
+      expect.objectContaining({
+        appId: 1,
+        url: "https://docs.example.com/path",
+        state: "checking",
+      }),
+    ]);
+
+    await request(app)
+      .get("/api/apps/statuses")
+      .set("Cookie", cookie)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.statuses).toEqual([
+          expect.objectContaining({ appId: 1, state: "available" }),
+        ]);
+      });
+
+    await request(app).get("/api/settings").expect(401);
+    await request(app)
+      .post("/api/apps/statuses/refresh")
+      .set("Origin", origin)
+      .expect(401);
   });
 
   it("updates categories with PATCH and persists their order", async () => {

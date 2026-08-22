@@ -28,7 +28,10 @@ pnpm dev
 ```
 
 The Vite client runs at `http://localhost:5173` and proxies `/api` to the
-Express process on port 3000.
+Express process on port 3000. `pnpm dev` loads the committed, non-secret
+defaults from `.env.development`; private-network status checks are enabled for
+local development. Put machine-specific overrides in the ignored
+`.env.development.local` file.
 
 Useful commands:
 
@@ -40,7 +43,9 @@ pnpm build:demo
 pnpm start
 ```
 
-`pnpm start` serves both the built client and API from Express.
+`pnpm build` loads `.env.production` through Vite. Production runtime settings
+for `pnpm start` still come from the process manager because build-time Vite
+variables are embedded in the browser bundle and must not contain secrets.
 
 ## Browser-only demo
 
@@ -52,6 +57,8 @@ The demo build writes static frontend assets to `dist/demo`. It does not
 include the Express service or SQLite database. Accounts, sessions, apps, and
 categories are stored in the browser under the versioned
 `startora.demo.database.v1` localStorage key.
+
+`pnpm build:demo` loads `.env.demo` and selects the browser-storage data client.
 
 Legacy schema-v1 records under that key are migrated in place before use, so
 existing demo accounts and sessions remain available after data-model updates.
@@ -68,9 +75,12 @@ Upload project. Configure the GitHub Actions variable
 
 ## Configuration
 
-Copy `.env.example` values into the environment used to launch the server.
-Environment files are not loaded automatically, so secrets and deployment
-configuration remain the responsibility of the process manager.
+The repository includes non-secret defaults for the development, production,
+and demo modes in `.env.development`, `.env.production`, and `.env.demo`.
+Files ending in `.local` are ignored by Git and can hold machine-specific Vite
+overrides. The development server also loads `.env.development.local` when it
+exists. Production server configuration and secrets remain the responsibility
+of the process manager.
 
 - `PORT`: Express port, default `3000`.
 - `DATABASE_PATH`: SQLite file, default `data/startora.sqlite`.
@@ -82,7 +92,13 @@ configuration remain the responsibility of the process manager.
 - `TRUST_PROXY`: optional Express proxy trust setting, such as `1` for one
   trusted proxy hop or `loopback` for a local proxy. Leave it unset when the
   container receives browser traffic directly.
+- `STATUS_CHECK_ALLOW_PRIVATE_NETWORKS`: optional `true` or `false`, default
+  `false`. This is the deployment-level permission required before an account
+  can enable status checks for private and loopback service addresses.
 - `NODE_ENV`: use `production` for production runtime behavior.
+- `VITE_DATA_MODE`: `server` selects the HTTP API and `demo` selects the
+  browser-only localStorage API. This value is embedded into frontend builds
+  and is not a secret.
 
 HTTPS is recommended for deployments exposed beyond a trusted network. SQLite
 is intended for one Startora server process; use a network database before
@@ -110,4 +126,7 @@ image.
 - Random session tokens expire after seven rolling days; only SHA-256 token
   hashes are stored.
 - App queries derive the owner from the authenticated session.
+- Service availability is checked from the Startora server or container, not
+  from the browser. Results are short-lived process memory and are not stored
+  in SQLite.
 - SQLite migrations run transactionally when the server opens the database.

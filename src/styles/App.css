@@ -399,7 +399,7 @@ button {
   width: min(100% - 2rem, 78rem);
   min-height: 100vh;
   margin: 0 auto;
-  padding: clamp(2rem, 6vw, 5rem) 0;
+  padding: 5vh 0;
 }
 
 .dashboard-header {
@@ -584,7 +584,7 @@ button {
   font-weight: 800;
 }
 
-.app-link span:last-child {
+.app-card-copy {
   min-width: 0;
 }
 
@@ -597,8 +597,70 @@ button {
 }
 
 .app-link small {
-  margin-top: 0.2rem;
   color: #71717a;
+}
+
+.app-address-row {
+  display: flex;
+  min-width: 0;
+  margin-top: 0.2rem;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.app-address-row small {
+  min-width: 0;
+}
+
+.app-status-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: 0 0 0.5rem;
+  border: 1px solid var(--color-utility-neutral-300);
+  border-radius: 50%;
+  background: var(--color-utility-neutral-300);
+}
+
+.app-status-dot--available {
+  background: var(--color-fg-success-secondary);
+}
+
+.app-status-dot--unavailable {
+  background: var(--color-utility-neutral-300);
+}
+
+.app-status-dot--unknown,
+.app-status-dot--checking {
+  background: var(--color-utility-neutral-300);
+  opacity: 0.55;
+}
+
+.app-status-dot--blocked {
+  border: 1px solid var(--color-utility-neutral-300);
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-status-dot--checking {
+    animation: app-status-pulse 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes app-status-pulse {
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.settings-list>* {
+  max-width: 100%;
 }
 
 .app-card-dropdown {

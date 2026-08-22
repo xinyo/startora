@@ -58,6 +58,28 @@ void i18n.use(initReactI18next).init({
           reorderFailed:
             "The new order could not be saved. Your previous order was restored.",
           loadFailed: "Your apps could not be loaded. Refresh to try again.",
+          globalSettings: "Global settings",
+        },
+        serviceStatus: {
+          available: "Service available",
+          unavailable: "Service unavailable",
+          checking: "Checking service availability",
+          unknown: "Service availability not checked",
+          blocked: "Service not checked because private checks are disabled",
+        },
+        settings: {
+          title: "Global settings",
+          allowPrivate: "Check private network addresses",
+          allowPrivateHint:
+            "Allow this account to check private and loopback services from the Startora server.",
+          allowPrivateDisabledHint:
+            "The server administrator has not enabled private network checks.",
+          allowInsecureTls: "Allow invalid HTTPS certificates",
+          allowInsecureTlsHint:
+            "Accept self-signed or otherwise invalid certificates while checking services.",
+          demoUnavailable:
+            "Status settings are disabled because the browser-only demo has no backend checker.",
+          saveFailed: "The settings could not be saved. Please try again.",
         },
         appForm: {
           createTitle: "Add an app",

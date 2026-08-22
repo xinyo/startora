@@ -27,6 +27,45 @@ export interface AppReorderInput {
   position: number;
 }
 
+export type AppServiceState =
+  | "unknown"
+  | "checking"
+  | "available"
+  | "unavailable"
+  | "blocked";
+
+export interface AppServiceStatus {
+  appId: number;
+  url: string;
+  state: AppServiceState;
+  checkedAt: string | null;
+}
+
+export interface AppStatusSnapshot {
+  statuses: AppServiceStatus[];
+  refreshInProgress: boolean;
+}
+
+export interface UserSettings {
+  allowPrivateStatusChecks: boolean;
+  allowInsecureStatusTls: boolean;
+}
+
+export interface UserSettingsInput {
+  allowPrivateStatusChecks: boolean;
+  allowInsecureStatusTls: boolean;
+}
+
+export interface SettingsCapabilities {
+  statusChecksSupported: boolean;
+  privateStatusChecksAllowedByServer: boolean;
+}
+
+export interface SettingsResponse {
+  settings: UserSettings;
+  capabilities: SettingsCapabilities;
+}
+
 export interface CategoryItem {
   id: number;
   name: string;

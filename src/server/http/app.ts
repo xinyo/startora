@@ -14,6 +14,8 @@ import type { AuthenticatedSession, AuthModule } from "../auth/module.js";
 import type { CategoriesModule } from "../categories/module.js";
 import type { TrustProxySetting } from "../config.js";
 import { AppError, notFoundError } from "../errors.js";
+import type { UserSettingsModule } from "../settings/module.js";
+import type { AppStatusModule } from "../status/module.js";
 import {
   clearSessionCookie,
   readSessionToken,
@@ -24,6 +26,8 @@ export interface HttpAppOptions {
   auth: AuthModule;
   apps: AppCatalogModule;
   categories: CategoriesModule;
+  settings: UserSettingsModule;
+  statuses: AppStatusModule;
   appOrigin?: string;
   secureCookies?: boolean;
   trustProxy?: TrustProxySetting;
@@ -183,6 +187,32 @@ export function createHttpApp(options: HttpAppOptions): Express {
 
   app.get("/api/apps", requireSession, (_request, response) => {
     response.json({ apps: options.apps.list(sessionFrom(response).user.id) });
+  });
+
+  app.post("/api/apps/statuses/refresh", requireSession, (_request, response) => {
+    response
+      .status(202)
+      .json(options.statuses.refresh(sessionFrom(response).user.id));
+  });
+
+  app.get("/api/apps/statuses", requireSession, (_request, response) => {
+    response.json(options.statuses.snapshot(sessionFrom(response).user.id));
+  });
+
+  app.get("/api/settings", requireSession, (_request, response) => {
+    response.json(options.settings.response(sessionFrom(response).user.id));
+  });
+
+  app.patch("/api/settings", requireSession, (request, response, next) => {
+    try {
+      options.settings.update(
+        sessionFrom(response).user.id,
+        request.body,
+      );
+      response.json(options.settings.response(sessionFrom(response).user.id));
+    } catch (error) {
+      next(error);
+    }
   });
 
   app.post("/api/apps", requireSession, (request, response, next) => {
