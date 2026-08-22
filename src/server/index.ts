@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { createStartoraService } from "../shared/service.js";
 import {
+  parseBooleanWithDefault,
   parseOptionalBoolean,
   parseOptionalOrigin,
   parseTrustProxy,
@@ -9,6 +10,8 @@ import { openDatabase } from "./db/database.js";
 import { createHttpApp } from "./http/app.js";
 import { createSqlitePersistence } from "./persistence/sqlite.js";
 import { createNodeTokenProvider, nodePasswordHasher } from "./security.js";
+import { createUserSettingsModule } from "./settings/module.js";
+import { createAppStatusModule } from "./status/module.js";
 
 const port = Number(process.env.PORT ?? 3000);
 if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
@@ -23,16 +26,27 @@ const secureCookies = parseOptionalBoolean(
   "COOKIE_SECURE",
 );
 const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
+const allowPrivateStatusChecks = parseBooleanWithDefault(
+  process.env.STATUS_CHECK_ALLOW_PRIVATE_NETWORKS,
+  "STATUS_CHECK_ALLOW_PRIVATE_NETWORKS",
+  false,
+);
 const database = openDatabase(databasePath);
 const service = createStartoraService(
   createSqlitePersistence(database),
   nodePasswordHasher,
   createNodeTokenProvider(),
 );
+const settings = createUserSettingsModule(database, {
+  allowPrivateNetworks: allowPrivateStatusChecks,
+});
+const statuses = createAppStatusModule(service.apps, settings);
 const app = createHttpApp({
   auth: service.auth,
   apps: service.apps,
   categories: service.categories,
+  settings,
+  statuses,
   appOrigin,
   secureCookies,
   trustProxy,

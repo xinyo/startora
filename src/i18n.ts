@@ -19,11 +19,11 @@ void i18n.use(initReactI18next).init({
         auth: {
           brand: "Startora",
           heading: "Your apps, one clean start.",
-          intro: "Sign in to open and manage the tools you use every day.",
+          intro: "Manage the tools you use every day.",
           loginTab: "Log in",
           registerTab: "Create account",
           username: "Username",
-          usernamePlaceholder: "your.username",
+          usernamePlaceholder: "3–50 characters, case-insensitive",
           password: "Password",
           passwordPlaceholder: "At least {{min}} characters",
           login: "Log in",
@@ -58,6 +58,37 @@ void i18n.use(initReactI18next).init({
           reorderFailed:
             "The new order could not be saved. Your previous order was restored.",
           loadFailed: "Your apps could not be loaded. Refresh to try again.",
+          globalSettings: "Global settings",
+        },
+        serviceStatus: {
+          available: "Service available",
+          unavailable: "Service unavailable",
+          checking: "Checking service availability",
+          unknown: "Service availability not checked",
+          blocked: "Service not checked because private checks are disabled",
+        },
+        settings: {
+          title: "Global settings",
+          switchToDarkMode: "Switch to dark mode",
+          switchToLightMode: "Switch to light mode",
+          allowPrivate: "Check private network addresses",
+          allowPrivateHint:
+            "Allow this account to check private and loopback services from the Startora server.",
+          allowPrivateDisabledHint:
+            "The server administrator has not enabled private network checks.",
+          allowInsecureTls: "Allow invalid HTTPS certificates",
+          allowInsecureTlsHint:
+            "Accept self-signed or otherwise invalid certificates while checking services.",
+          demoUnavailable:
+            "Status settings are disabled because the browser-only demo has no backend checker.",
+          saveFailed: "The settings could not be saved. Please try again.",
+        },
+        footer: {
+          links: "Startora links",
+          github: "GitHub",
+          githubAria: "Open Startora on GitHub",
+          dockerHub: "Docker Hub",
+          dockerHubAria: "Open Startora on Docker Hub",
         },
         appForm: {
           createTitle: "Add an app",
@@ -66,7 +97,7 @@ void i18n.use(initReactI18next).init({
           namePlaceholder: "Figma",
           icon: "Icon",
           iconSearch: "Search icons",
-          iconSearchPlaceholder: "Search by icon name",
+          iconSearchPlaceholder: "Type to search for an icon",
           iconEmptyPrompt: "Type to search for an icon.",
           iconResults: "{{count}} icons found",
           iconNoResults: "No matching icon. The default icon is selected.",

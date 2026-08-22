@@ -10,10 +10,13 @@ import type {
   AppItem,
   AppItemInput,
   AppReorderInput,
+  AppStatusSnapshot,
   ApiErrorBody,
   CategoryItem,
   CategoryItemInput,
+  SettingsResponse,
   User,
+  UserSettingsInput,
 } from "@/types/contracts";
 import type { Temporal } from "@js-temporal/polyfill";
 
@@ -27,6 +30,8 @@ export interface DataClient {
   session(): Promise<User>;
   logout(): Promise<void>;
   listApps(): Promise<AppItem[]>;
+  getAppStatuses(signal?: AbortSignal): Promise<AppStatusSnapshot>;
+  refreshAppStatuses(signal?: AbortSignal): Promise<AppStatusSnapshot>;
   createApp(input: AppItemInput): Promise<AppItem>;
   updateApp(id: number, input: AppItemInput): Promise<AppItem>;
   reorderApp(input: AppReorderInput): Promise<AppItem[]>;
@@ -36,6 +41,8 @@ export interface DataClient {
   updateCategory(id: number, input: CategoryItemInput): Promise<CategoryItem>;
   deleteCategory(id: number): Promise<void>;
   reorderCategories(orderedIds: number[]): Promise<void>;
+  getSettings(): Promise<SettingsResponse>;
+  updateSettings(input: UserSettingsInput): Promise<SettingsResponse>;
 }
 
 export interface DemoApiDependencies {
@@ -98,6 +105,13 @@ export const httpApi: DataClient = {
   async listApps() {
     return (await request<{ apps: AppItem[] }>("/api/apps")).apps;
   },
+  getAppStatuses: (signal) =>
+    request<AppStatusSnapshot>("/api/apps/statuses", { signal }),
+  refreshAppStatuses: (signal) =>
+    request<AppStatusSnapshot>("/api/apps/statuses/refresh", {
+      method: "POST",
+      signal,
+    }),
   async createApp(input) {
     return (
       await request<{ app: AppItem }>("/api/apps", {
@@ -151,6 +165,12 @@ export const httpApi: DataClient = {
       method: "PUT",
       body: JSON.stringify({ orderedIds }),
     }),
+  getSettings: () => request<SettingsResponse>("/api/settings"),
+  updateSettings: (input) =>
+    request<SettingsResponse>("/api/settings", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
 };
 
 export function createDemoApi(
@@ -199,6 +219,20 @@ export function createDemoApi(
     async listApps() {
       return service.apps.list(authenticatedUser().id);
     },
+    async getAppStatuses() {
+      return {
+        statuses: service.apps.list(authenticatedUser().id).map((appItem) => ({
+          appId: appItem.id,
+          url: appItem.url,
+          state: "unavailable" as const,
+          checkedAt: null,
+        })),
+        refreshInProgress: false,
+      };
+    },
+    async refreshAppStatuses() {
+      return this.getAppStatuses();
+    },
     async createApp(input) {
       return service.apps.create(authenticatedUser().id, input);
     },
@@ -226,6 +260,36 @@ export function createDemoApi(
     async reorderCategories(orderedIds) {
       service.categories.reorder(authenticatedUser().id, orderedIds);
     },
+    async getSettings() {
+      const user = authenticatedUser();
+      return {
+        settings: persistence.getUserSettings(user.id),
+        capabilities: {
+          statusChecksSupported: false,
+          privateStatusChecksAllowedByServer: false,
+        },
+      };
+    },
+    async updateSettings(input) {
+      const user = authenticatedUser();
+      if (
+        typeof input.allowPrivateStatusChecks !== "boolean" ||
+        typeof input.allowInsecureStatusTls !== "boolean" ||
+        typeof input.darkMode !== "boolean"
+      ) {
+        throw new ServiceError(
+          400,
+          "SETTINGS_INVALID",
+          "Settings are invalid.",
+        );
+      }
+      persistence.setUserSettings(user.id, {
+        allowPrivateStatusChecks: false,
+        allowInsecureStatusTls: false,
+        darkMode: input.darkMode,
+      });
+      return this.getSettings();
+    },
   };
 }
 
@@ -236,4 +300,6 @@ export function selectDataClient(
   return mode === "demo" ? createDemoApi(demoDependencies) : httpApi;
 }
 
-export const api = selectDataClient(import.meta.env.MODE);
+export const api = selectDataClient(
+  import.meta.env.VITE_DATA_MODE ?? import.meta.env.MODE,
+);

@@ -22,6 +22,14 @@ export function parseOptionalBoolean(
   throw new Error(`${variableName} must be either "true" or "false".`);
 }
 
+export function parseBooleanWithDefault(
+  value: string | undefined,
+  variableName: string,
+  defaultValue: boolean,
+): boolean {
+  return parseOptionalBoolean(value, variableName) ?? defaultValue;
+}
+
 export function parseTrustProxy(
   value: string | undefined,
 ): TrustProxySetting | undefined {

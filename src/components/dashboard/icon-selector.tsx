@@ -187,7 +187,7 @@ export function IconSelector({
           ? matches.length > 0
             ? t("appForm.iconResults", { count: matches.length })
             : t("appForm.iconNoResults")
-          : t("appForm.iconEmptyPrompt")}
+          : ""}
       </p>
 
       <div

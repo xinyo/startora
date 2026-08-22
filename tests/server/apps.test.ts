@@ -33,7 +33,7 @@ describe("app catalog module", () => {
   });
 
   it("migrates an empty database and supports full CRUD newest-first", () => {
-    expect(database.pragma("user_version", { simple: true })).toBe(3);
+    expect(database.pragma("user_version", { simple: true })).toBe(5);
     const apps = createAppCatalogModule(database, { now: () => now });
 
     const first = apps.create(1, {
@@ -166,7 +166,14 @@ describe("app catalog module", () => {
 
       migrateDatabase(legacy);
 
-      expect(legacy.pragma("user_version", { simple: true })).toBe(3);
+      expect(legacy.pragma("user_version", { simple: true })).toBe(5);
+      expect(
+        (
+          legacy.pragma("table_info(user_settings)") as Array<{
+            name: string;
+          }>
+        ).some((column) => column.name === "dark_mode"),
+      ).toBe(true);
       expect(
         legacy
           .prepare("SELECT name, sort_id FROM apps ORDER BY id")

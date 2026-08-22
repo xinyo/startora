@@ -1,0 +1,195 @@
+.eyebrow {
+  display: flex;
+  align-items: center;
+  margin: 0 0 0.6rem;
+  color: var(--color-text-brand-tertiary);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.welcome-shell {
+  display: grid;
+  min-height: 100vh;
+  grid-template-columns: minmax(0, 1.1fr) minmax(25rem, 0.9fr);
+}
+
+.welcome-story {
+  position: relative;
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: clamp(2rem, 6vw, 5rem);
+  color: var(--color-text-white);
+  background:
+    linear-gradient(
+      145deg,
+      color-mix(
+          in srgb,
+          var(--color-brand-950) 22%,
+          var(--color-transparent)
+        )
+        0%,
+      var(--color-transparent) 55%
+    ),
+    linear-gradient(
+      135deg,
+      var(--color-brand-800),
+      var(--color-brand-600) 55%,
+      var(--color-brand-500)
+    );
+}
+
+.welcome-story > div:not(.story-orbit) {
+  position: relative;
+  z-index: 1;
+  max-width: 38rem;
+}
+
+.welcome-story .eyebrow {
+  color: var(--color-text-tertiary_on-brand);
+}
+
+.welcome-story h1 {
+  max-width: 10ch;
+  margin: 0;
+  font-size: clamp(3.2rem, 7vw, 6.5rem);
+  line-height: 0.94;
+  letter-spacing: -0.07em;
+}
+
+.welcome-story div > p:last-child {
+  max-width: 34rem;
+  margin: 1.5rem 0 0;
+  color: var(--color-text-secondary_on-brand);
+  font-size: 1.08rem;
+  line-height: 1.7;
+}
+
+.story-orbit {
+  position: absolute;
+  right: -9rem;
+  bottom: -11rem;
+  width: 34rem;
+  height: 34rem;
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--color-white) 18%,
+      var(--color-transparent)
+    );
+  border-radius: 50%;
+}
+
+.story-orbit span {
+  position: absolute;
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--color-white) 14%,
+      var(--color-transparent)
+    );
+  border-radius: 50%;
+  inset: 15%;
+}
+
+.story-orbit span:nth-child(2) {
+  inset: 30%;
+}
+
+.story-orbit span:nth-child(3) {
+  inset: 45%;
+  background: color-mix(
+    in srgb,
+    var(--color-white) 12%,
+    var(--color-transparent)
+  );
+}
+
+.auth-panel {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 2rem;
+}
+
+.auth-card {
+  width: min(100%, 28rem);
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px solid var(--color-border-secondary);
+  border-radius: 1.5rem;
+  background: color-mix(
+    in srgb,
+    var(--color-bg-primary) 92%,
+    var(--color-transparent)
+  );
+  box-shadow: var(--shadow-2xl);
+  backdrop-filter: blur(16px);
+}
+
+.brand-mark {
+  height: 24px;
+  margin: 0 auto clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 2rem;
+  padding: 0.25rem;
+  border-radius: 0.75rem;
+  background: var(--color-bg-secondary);
+}
+
+.auth-tabs button {
+  padding: 0.7rem 0.9rem;
+  border: 0;
+  border-radius: 0.55rem;
+  color: var(--color-text-quaternary);
+  background: var(--color-transparent);
+  font-weight: 700;
+}
+
+.auth-tabs button[aria-selected="true"] {
+  color: var(--color-text-brand-primary);
+  background: var(--color-bg-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.auth-card form {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.auth-submit {
+  width: 100%;
+  margin-top: 0.4rem;
+}
+
+@media (max-width: 800px) {
+  .welcome-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .welcome-story {
+    min-height: 19rem;
+    padding: 2rem;
+  }
+
+  .welcome-story h1 {
+    max-width: 12ch;
+    font-size: clamp(2.5rem, 12vw, 4rem);
+  }
+
+  .welcome-story div > p:last-child {
+    display: none;
+  }
+
+  .auth-panel {
+    min-height: auto;
+    padding: 2rem 1rem;
+  }
+}

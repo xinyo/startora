@@ -27,6 +27,8 @@ vi.mock("@/lib/api", () => {
       register: vi.fn(),
       logout: vi.fn(),
       listApps: vi.fn(),
+      getAppStatuses: vi.fn(),
+      refreshAppStatuses: vi.fn(),
       createApp: vi.fn(),
       updateApp: vi.fn(),
       deleteApp: vi.fn(),
@@ -36,13 +38,19 @@ vi.mock("@/lib/api", () => {
       updateCategory: vi.fn(),
       deleteCategory: vi.fn(),
       reorderCategories: vi.fn(),
+      getSettings: vi.fn(),
+      updateSettings: vi.fn(),
     },
   };
 });
 
 import { api, ApiClientError } from "@/lib/api";
 import { reorderAppsById, useAppStore } from "@/store";
-import type { AppItem, CategoryItem } from "@/types/contracts";
+import type {
+  AppItem,
+  AppServiceStatus,
+  CategoryItem,
+} from "@/types/contracts";
 
 const appItem: AppItem = {
   id: 7,
@@ -78,6 +86,17 @@ function resetStore(): void {
     appIds: [],
     categoriesById: {},
     categoryIds: [],
+    statusesByAppId: {},
+    statusRefreshInProgress: false,
+    settings: {
+      allowPrivateStatusChecks: false,
+      allowInsecureStatusTls: false,
+      darkMode: false,
+    },
+    settingsCapabilities: {
+      statusChecksSupported: true,
+      privateStatusChecksAllowedByServer: false,
+    },
     errorCode: null,
   });
 }
@@ -85,13 +104,38 @@ function resetStore(): void {
 describe("Zustand app store", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.getSettings).mockResolvedValue({
+      settings: {
+        allowPrivateStatusChecks: false,
+        allowInsecureStatusTls: false,
+        darkMode: false,
+      },
+      capabilities: {
+        statusChecksSupported: true,
+        privateStatusChecksAllowedByServer: false,
+      },
+    });
+    vi.mocked(api.getAppStatuses).mockResolvedValue({
+      statuses: [],
+      refreshInProgress: false,
+    });
     resetStore();
   });
 
-  it("restores the cookie session and indexes the app list by id", async () => {
+  it("restores the session and indexes apps and their current statuses", async () => {
     vi.mocked(api.session).mockResolvedValue({ id: 1, username: "Ada" });
     vi.mocked(api.listApps).mockResolvedValue([appItem]);
     vi.mocked(api.listCategories).mockResolvedValue([]);
+    const available: AppServiceStatus = {
+      appId: appItem.id,
+      url: appItem.url,
+      state: "available",
+      checkedAt: "2026-08-21T00:00:00Z",
+    };
+    vi.mocked(api.getAppStatuses).mockResolvedValue({
+      statuses: [available],
+      refreshInProgress: true,
+    });
 
     await useAppStore.getState().initialize();
 
@@ -100,6 +144,27 @@ describe("Zustand app store", () => {
       user: { id: 1, username: "Ada" },
       appIds: [7],
       appsById: { 7: appItem },
+      statusesByAppId: { 7: available },
+      statusRefreshInProgress: true,
+    });
+    expect(api.getAppStatuses).toHaveBeenCalledOnce();
+  });
+
+  it("keeps initialization successful when the status snapshot is unavailable", async () => {
+    vi.mocked(api.session).mockResolvedValue({ id: 1, username: "Ada" });
+    vi.mocked(api.listApps).mockResolvedValue([appItem]);
+    vi.mocked(api.listCategories).mockResolvedValue([]);
+    vi.mocked(api.getAppStatuses).mockRejectedValue(new Error("offline"));
+
+    await useAppStore.getState().initialize();
+
+    expect(useAppStore.getState()).toMatchObject({
+      authStatus: "authenticated",
+      initialized: true,
+      appIds: [7],
+      statusesByAppId: {},
+      statusRefreshInProgress: false,
+      errorCode: null,
     });
   });
 
@@ -164,6 +229,108 @@ describe("Zustand app store", () => {
     await useAppStore.getState().deleteApp(7);
     expect(useAppStore.getState().appIds).toEqual([]);
     expect(useAppStore.getState().appsById[7]).toBeUndefined();
+  });
+
+  it("indexes progressive status snapshots and ignores stale URLs", async () => {
+    useAppStore.setState({
+      appsById: { 7: appItem },
+      appIds: [7],
+    });
+    vi.mocked(api.refreshAppStatuses).mockResolvedValue({
+      statuses: [
+        {
+          appId: 7,
+          url: appItem.url,
+          state: "checking",
+          checkedAt: null,
+        },
+        {
+          appId: 8,
+          url: "https://removed.example/",
+          state: "available",
+          checkedAt: "2026-08-21T00:00:00Z",
+        },
+      ],
+      refreshInProgress: true,
+    });
+    const available: AppServiceStatus = {
+      appId: 7,
+      url: appItem.url,
+      state: "available",
+      checkedAt: "2026-08-21T00:00:01Z",
+    };
+    vi.mocked(api.getAppStatuses).mockResolvedValue({
+      statuses: [available],
+      refreshInProgress: false,
+    });
+
+    vi.useFakeTimers();
+    const refresh = useAppStore.getState().refreshAppStatuses();
+    await vi.waitFor(() => {
+      expect(useAppStore.getState().statusRefreshInProgress).toBe(true);
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    await refresh;
+    vi.useRealTimers();
+
+    expect(useAppStore.getState().statusesByAppId).toEqual({ 7: available });
+
+    vi.mocked(api.refreshAppStatuses).mockResolvedValue({
+      statuses: [{ ...available, url: "https://old.example/" }],
+      refreshInProgress: false,
+    });
+    await useAppStore.getState().refreshAppStatuses();
+    expect(useAppStore.getState().statusesByAppId).toEqual({});
+  });
+
+  it("retains known statuses when a refresh request fails", async () => {
+    const known: AppServiceStatus = {
+      appId: 7,
+      url: appItem.url,
+      state: "available",
+      checkedAt: "2026-08-21T00:00:00Z",
+    };
+    useAppStore.setState({
+      appsById: { 7: appItem },
+      appIds: [7],
+      statusesByAppId: { 7: known },
+    });
+    vi.mocked(api.refreshAppStatuses).mockRejectedValue(new Error("offline"));
+
+    await expect(
+      useAppStore.getState().refreshAppStatuses(),
+    ).rejects.toThrow("offline");
+    expect(useAppStore.getState().statusesByAppId).toEqual({ 7: known });
+  });
+
+  it("saves per-account settings and capabilities", async () => {
+    vi.mocked(api.updateSettings).mockResolvedValue({
+      settings: {
+        allowPrivateStatusChecks: true,
+        allowInsecureStatusTls: true,
+        darkMode: true,
+      },
+      capabilities: {
+        statusChecksSupported: true,
+        privateStatusChecksAllowedByServer: true,
+      },
+    });
+
+    await useAppStore.getState().updateSettings({
+      allowPrivateStatusChecks: true,
+      allowInsecureStatusTls: true,
+      darkMode: true,
+    });
+    expect(useAppStore.getState()).toMatchObject({
+      settings: {
+        allowPrivateStatusChecks: true,
+        allowInsecureStatusTls: true,
+        darkMode: true,
+      },
+      settingsCapabilities: {
+        privateStatusChecksAllowedByServer: true,
+      },
+    });
   });
 
   it("reindexes same-category and cross-category moves", () => {

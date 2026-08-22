@@ -81,6 +81,26 @@ const migrations = [
         ON apps(user_id, category_id, sort_id, id);
     `,
   },
+  {
+    version: 4,
+    sql: `
+      CREATE TABLE user_settings (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        allow_private_status_checks INTEGER NOT NULL DEFAULT 0
+          CHECK(allow_private_status_checks IN (0, 1)),
+        allow_insecure_status_tls INTEGER NOT NULL DEFAULT 0
+          CHECK(allow_insecure_status_tls IN (0, 1)),
+        updated_at TEXT NOT NULL
+      ) STRICT;
+    `,
+  },
+  {
+    version: 5,
+    sql: `
+      ALTER TABLE user_settings ADD COLUMN dark_mode INTEGER NOT NULL DEFAULT 0
+        CHECK(dark_mode IN (0, 1));
+    `,
+  },
 ] as const;
 
 export function openDatabase(databasePath: string): SqliteDatabase {

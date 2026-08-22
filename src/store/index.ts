@@ -3,8 +3,13 @@ import { api, ApiClientError } from "@/lib/api";
 import type {
   AppItem,
   AppItemInput,
+  AppServiceStatus,
+  AppStatusSnapshot,
   CategoryItem,
   CategoryItemInput,
+  SettingsCapabilities,
+  UserSettings,
+  UserSettingsInput,
   User,
 } from "@/types/contracts";
 
@@ -21,6 +26,10 @@ interface AppStore {
   appIds: number[];
   categoriesById: Record<number, CategoryItem>;
   categoryIds: number[];
+  statusesByAppId: Record<number, AppServiceStatus>;
+  statusRefreshInProgress: boolean;
+  settings: UserSettings;
+  settingsCapabilities: SettingsCapabilities;
   errorCode: string | null;
   initialized: boolean;
   initialize(): Promise<void>;
@@ -29,6 +38,9 @@ interface AppStore {
   logout(): Promise<void>;
   loadApps(): Promise<void>;
   loadCategories(): Promise<void>;
+  loadSettings(): Promise<void>;
+  updateSettings(input: UserSettingsInput): Promise<void>;
+  refreshAppStatuses(signal?: AbortSignal): Promise<void>;
   createApp(input: AppItemInput): Promise<AppItem>;
   updateApp(id: number, input: AppItemInput): Promise<AppItem>;
   deleteApp(id: number): Promise<void>;
@@ -41,6 +53,50 @@ interface AppStore {
   updateCategory(id: number, input: CategoryItemInput): Promise<CategoryItem>;
   deleteCategory(id: number): Promise<void>;
   reorderCategories(orderedIds: number[]): Promise<void>;
+}
+
+const defaultSettings: UserSettings = {
+  allowPrivateStatusChecks: false,
+  allowInsecureStatusTls: false,
+  darkMode: false,
+};
+
+const defaultSettingsCapabilities: SettingsCapabilities = {
+  statusChecksSupported: false,
+  privateStatusChecksAllowedByServer: false,
+};
+
+let activeStatusRefresh: Promise<void> | null = null;
+
+function waitForPoll(signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const handleAbort = () => {
+      clearTimeout(timeoutId);
+      reject(signal?.reason);
+    };
+    const timeoutId = setTimeout(() => {
+      signal?.removeEventListener("abort", handleAbort);
+      resolve();
+    }, 1_000);
+    signal?.addEventListener("abort", handleAbort, { once: true });
+  });
+}
+
+function indexStatuses(
+  snapshot: AppStatusSnapshot,
+  appsById: Record<number, AppItem>,
+): Record<number, AppServiceStatus> {
+  const statusesByAppId: Record<number, AppServiceStatus> = {};
+  for (const status of snapshot.statuses) {
+    if (appsById[status.appId]?.url === status.url) {
+      statusesByAppId[status.appId] = status;
+    }
+  }
+  return statusesByAppId;
 }
 
 function categoryApps(
@@ -148,6 +204,10 @@ const anonymousState: Pick<
   | "appIds"
   | "categoriesById"
   | "categoryIds"
+  | "statusesByAppId"
+  | "statusRefreshInProgress"
+  | "settings"
+  | "settingsCapabilities"
   | "initialized"
 > = {
   authStatus: "anonymous",
@@ -156,6 +216,10 @@ const anonymousState: Pick<
   appIds: [],
   categoriesById: {},
   categoryIds: [],
+  statusesByAppId: {},
+  statusRefreshInProgress: false,
+  settings: defaultSettings,
+  settingsCapabilities: defaultSettingsCapabilities,
   initialized: true,
 };
 
@@ -166,6 +230,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
   appIds: [],
   categoriesById: {},
   categoryIds: [],
+  statusesByAppId: {},
+  statusRefreshInProgress: false,
+  settings: defaultSettings,
+  settingsCapabilities: defaultSettingsCapabilities,
   errorCode: null,
   initialized: false,
 
@@ -179,13 +247,23 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const user = await api.session();
       set({ authStatus: "authenticated", user });
       try {
-        const [apps, categories] = await Promise.all([
-          api.listApps(),
-          api.listCategories(),
-        ]);
+        const [apps, categories, settingsResponse, statusSnapshot] =
+          await Promise.all([
+            api.listApps(),
+            api.listCategories(),
+            api.getSettings(),
+            api.getAppStatuses().catch(() => null),
+          ]);
+        const indexedApps = indexApps(apps);
         set({
-          ...indexApps(apps),
+          ...indexedApps,
           ...indexCategories(categories),
+          statusesByAppId: statusSnapshot
+            ? indexStatuses(statusSnapshot, indexedApps.appsById)
+            : {},
+          statusRefreshInProgress: statusSnapshot?.refreshInProgress ?? false,
+          settings: settingsResponse.settings,
+          settingsCapabilities: settingsResponse.capabilities,
           errorCode: null,
           initialized: true,
         });
@@ -216,10 +294,18 @@ export const useAppStore = create<AppStore>((set, get) => ({
       appIds: [],
       categoriesById: {},
       categoryIds: [],
+      statusesByAppId: {},
+      statusRefreshInProgress: false,
+      settings: defaultSettings,
+      settingsCapabilities: defaultSettingsCapabilities,
       errorCode: null,
       initialized: false,
     });
-    await Promise.all([get().loadApps(), get().loadCategories()]);
+    await Promise.all([
+      get().loadApps(),
+      get().loadCategories(),
+      get().loadSettings(),
+    ]);
     set({ initialized: true });
   },
 
@@ -232,10 +318,18 @@ export const useAppStore = create<AppStore>((set, get) => ({
       appIds: [],
       categoriesById: {},
       categoryIds: [],
+      statusesByAppId: {},
+      statusRefreshInProgress: false,
+      settings: defaultSettings,
+      settingsCapabilities: defaultSettingsCapabilities,
       errorCode: null,
       initialized: false,
     });
-    await Promise.all([get().loadApps(), get().loadCategories()]);
+    await Promise.all([
+      get().loadApps(),
+      get().loadCategories(),
+      get().loadSettings(),
+    ]);
     set({ initialized: true });
   },
 
@@ -277,6 +371,58 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
+  async loadSettings() {
+    const response = await api.getSettings();
+    set({
+      settings: response.settings,
+      settingsCapabilities: response.capabilities,
+    });
+  },
+
+  async updateSettings(input) {
+    const response = await api.updateSettings(input);
+    set({
+      settings: response.settings,
+      settingsCapabilities: response.capabilities,
+    });
+  },
+
+  refreshAppStatuses(signal) {
+    if (activeStatusRefresh) return activeStatusRefresh;
+    const previousStatuses = get().statusesByAppId;
+    const refresh = (async () => {
+      try {
+        let snapshot = await api.refreshAppStatuses(signal);
+        set((state) => ({
+          statusesByAppId: indexStatuses(snapshot, state.appsById),
+          statusRefreshInProgress: snapshot.refreshInProgress,
+        }));
+        while (snapshot.refreshInProgress && !signal?.aborted) {
+          await waitForPoll(signal);
+          snapshot = await api.getAppStatuses(signal);
+          set((state) => ({
+            statusesByAppId: indexStatuses(snapshot, state.appsById),
+            statusRefreshInProgress: snapshot.refreshInProgress,
+          }));
+        }
+      } catch (error) {
+        if (signal?.aborted) {
+          set({ statusRefreshInProgress: false });
+          return;
+        }
+        set({
+          statusesByAppId: previousStatuses,
+          statusRefreshInProgress: false,
+        });
+        throw error;
+      }
+    })().finally(() => {
+      if (activeStatusRefresh === refresh) activeStatusRefresh = null;
+    });
+    activeStatusRefresh = refresh;
+    return refresh;
+  },
+
   async createApp(input) {
     const appItem = await api.createApp(input);
     set((state) => {
@@ -289,6 +435,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
           0,
         ),
         appIds: [appItem.id, ...state.appIds],
+        statusesByAppId: { ...state.statusesByAppId },
       };
     });
     return appItem;
@@ -298,8 +445,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const appItem = await api.updateApp(id, input);
     set((state) => {
       const current = state.appsById[id];
+      const statusesByAppId = { ...state.statusesByAppId };
+      if (!current || current.url !== appItem.url) {
+        delete statusesByAppId[id];
+      }
       if (!current || current.categoryId === appItem.categoryId) {
-        return { appsById: { ...state.appsById, [id]: appItem } };
+        return {
+          appsById: { ...state.appsById, [id]: appItem },
+          statusesByAppId,
+        };
       }
       const reordered = reorderAppsById(
         state.appsById,
@@ -308,7 +462,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         0,
       );
       reordered[id] = appItem;
-      return { appsById: reordered };
+      return { appsById: reordered, statusesByAppId };
     });
     return appItem;
   },
@@ -319,6 +473,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
       return {
         appsById: withoutApp(state.appsById, id),
         appIds: state.appIds.filter((appId) => appId !== id),
+        statusesByAppId: Object.fromEntries(
+          Object.entries(state.statusesByAppId).filter(
+            ([appId]) => Number(appId) !== id,
+          ),
+        ),
       };
     });
   },

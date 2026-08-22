@@ -55,6 +55,7 @@ describe("demo data client", () => {
     const storage = new MemoryStorage();
 
     expect(selectDataClient("production")).toBe(httpApi);
+    expect(selectDataClient("server")).toBe(httpApi);
     expect(
       selectDataClient("demo", {
         storage,
@@ -144,6 +145,83 @@ describe("demo data client", () => {
     expect(await client.listCategories()).toHaveLength(2);
   });
 
+  it("reports demo apps unavailable and disables backend status settings", async () => {
+    const client = createClient(new MemoryStorage());
+    await client.register("Status.User", "password-one");
+
+    const snapshot = await client.refreshAppStatuses();
+    expect(snapshot.refreshInProgress).toBe(false);
+    expect(snapshot.statuses).toHaveLength(3);
+    expect(snapshot.statuses.every((status) => status.state === "unavailable"))
+      .toBe(true);
+    await expect(client.getSettings()).resolves.toEqual({
+      settings: {
+        allowPrivateStatusChecks: false,
+        allowInsecureStatusTls: false,
+        darkMode: false,
+      },
+      capabilities: {
+        statusChecksSupported: false,
+        privateStatusChecksAllowedByServer: false,
+      },
+    });
+  });
+
+  it("persists dark mode in localStorage and isolates it by account", async () => {
+    const storage = new MemoryStorage();
+    const client = createClient(storage);
+    await client.register("First.User", "password-one");
+
+    await expect(
+      client.updateSettings({
+        allowPrivateStatusChecks: true,
+        allowInsecureStatusTls: true,
+        darkMode: true,
+      }),
+    ).resolves.toEqual({
+      settings: {
+        allowPrivateStatusChecks: false,
+        allowInsecureStatusTls: false,
+        darkMode: true,
+      },
+      capabilities: {
+        statusChecksSupported: false,
+        privateStatusChecksAllowedByServer: false,
+      },
+    });
+
+    await client.logout();
+    await client.register("Second.User", "password-two");
+    expect((await client.getSettings()).settings.darkMode).toBe(false);
+
+    await client.logout();
+    const reloadedClient = createClient(storage);
+    await reloadedClient.login("First.User", "password-one");
+    expect((await reloadedClient.getSettings()).settings.darkMode).toBe(true);
+  });
+
+  it("migrates the previous demo database version with light mode defaults", async () => {
+    const storage = new MemoryStorage();
+    const client = createClient(storage);
+    await client.register("Version.Two", "password-one");
+    const previous = JSON.parse(storage.getItem(storageKey)!) as Record<
+      string,
+      any
+    >;
+    previous.version = 2;
+    delete previous.settingsByUserId;
+    storage.setItem(storageKey, JSON.stringify(previous));
+
+    const migratedClient = createClient(storage);
+    expect((await migratedClient.getSettings()).settings.darkMode).toBe(false);
+    const migrated = JSON.parse(storage.getItem(storageKey)!) as Record<
+      string,
+      any
+    >;
+    expect(migrated.version).toBe(3);
+    expect(migrated.settingsByUserId).toEqual({});
+  });
+
   it("migrates legacy v1 credentials, sessions, and missing app order", async () => {
     const storage = new MemoryStorage();
     const client = createClient(storage);
@@ -205,7 +283,7 @@ describe("demo data client", () => {
       string,
       any
     >;
-    expect(migrated.version).toBe(2);
+    expect(migrated.version).toBe(3);
     expect(
       Object.values(migrated.appsById)
         .filter((app: any) => app.categoryId === 1)

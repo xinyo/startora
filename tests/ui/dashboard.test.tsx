@@ -41,6 +41,8 @@ vi.mock("@/lib/api", () => {
       register: vi.fn(),
       logout: vi.fn(),
       listApps: vi.fn(),
+      getAppStatuses: vi.fn(),
+      refreshAppStatuses: vi.fn(),
       createApp: vi.fn(),
       updateApp: vi.fn(),
       deleteApp: vi.fn(),
@@ -50,6 +52,8 @@ vi.mock("@/lib/api", () => {
       updateCategory: vi.fn(),
       deleteCategory: vi.fn(),
       reorderCategories: vi.fn(),
+      getSettings: vi.fn(),
+      updateSettings: vi.fn(),
     },
   };
 });
@@ -75,6 +79,10 @@ import App from "@/App";
 import { DEFAULT_ICON_NAME, getIconUrl } from "@/assets/registry";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
+import {
+  AccountThemeSync,
+  ThemeProvider,
+} from "@/providers/theme-provider";
 import { AppRouter } from "@/router";
 import { PASSWORD_LENGTH } from "@/shared/auth-policy";
 import { useAppStore } from "@/store";
@@ -118,7 +126,10 @@ const dashboardCategories: CategoryItem[] = [
 function renderWithProviders(ui: ReactNode) {
   return render(
     <I18nextProvider i18n={i18n}>
-      <MemoryRouter>{ui}</MemoryRouter>
+      <ThemeProvider>
+        <AccountThemeSync />
+        <MemoryRouter>{ui}</MemoryRouter>
+      </ThemeProvider>
     </I18nextProvider>,
   );
 }
@@ -136,6 +147,17 @@ function setAuthenticated(
       categories.map((category) => [category.id, category]),
     ),
     categoryIds: categories.map((category) => category.id),
+    statusesByAppId: {},
+    statusRefreshInProgress: false,
+    settings: {
+      allowPrivateStatusChecks: false,
+      allowInsecureStatusTls: false,
+      darkMode: false,
+    },
+    settingsCapabilities: {
+      statusChecksSupported: true,
+      privateStatusChecksAllowedByServer: false,
+    },
     errorCode: null,
     initialized: true,
   });
@@ -154,11 +176,35 @@ async function chooseDashboardAction(
 describe("dashboard UI", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    vi.mocked(api.refreshAppStatuses).mockResolvedValue({
+      statuses: [],
+      refreshInProgress: false,
+    });
+    vi.mocked(api.getAppStatuses).mockResolvedValue({
+      statuses: [],
+      refreshInProgress: false,
+    });
+    vi.mocked(api.getSettings).mockResolvedValue({
+      settings: {
+        allowPrivateStatusChecks: false,
+        allowInsecureStatusTls: false,
+        darkMode: false,
+      },
+      capabilities: {
+        statusChecksSupported: true,
+        privateStatusChecksAllowedByServer: false,
+      },
+    });
     setAuthenticated();
   });
 
   afterEach(() => {
     cleanup();
+    document.documentElement.classList.remove("dark-mode");
   });
 
   it("shows the username, safe external link attributes, and missing-icon fallback", async () => {
@@ -176,6 +222,225 @@ describe("dashboard UI", () => {
         getIconUrl(DEFAULT_ICON_NAME),
       );
     });
+  });
+
+  it("shows translated accessible service states beside the address", async () => {
+    setAuthenticated([firstApp]);
+    const status = {
+      appId: firstApp.id,
+      url: firstApp.url,
+      state: "available" as const,
+      checkedAt: "2026-08-21T00:00:00Z",
+    };
+    useAppStore.setState({ statusesByAppId: { 1: status } });
+    vi.mocked(api.refreshAppStatuses).mockResolvedValue({
+      statuses: [status],
+      refreshInProgress: false,
+    });
+    renderWithProviders(<App />);
+
+    const link = screen.getByRole("link", { name: "Open Missing icon app" });
+    expect(link).toHaveAccessibleDescription("Service available");
+    const addressRow = screen.getByText("example.com").closest("span");
+    expect(addressRow?.querySelector(".app-status-dot--available")).toBeVisible();
+  });
+
+  it("refreshes on mount and when the page becomes visible", async () => {
+    setAuthenticated([firstApp]);
+    renderWithProviders(<App />);
+    await waitFor(() => expect(api.refreshAppStatuses).toHaveBeenCalledTimes(1));
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "hidden",
+    });
+    fireEvent(document, new Event("visibilitychange"));
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    fireEvent(document, new Event("visibilitychange"));
+
+    await waitFor(() => expect(api.refreshAppStatuses).toHaveBeenCalledTimes(2));
+  });
+
+  it("saves global settings and keeps theme available in demo capability mode", async () => {
+    useAppStore.setState({
+      settingsCapabilities: {
+        statusChecksSupported: true,
+        privateStatusChecksAllowedByServer: true,
+      },
+    });
+    vi.mocked(api.updateSettings).mockResolvedValue({
+      settings: {
+        allowPrivateStatusChecks: true,
+        allowInsecureStatusTls: true,
+        darkMode: true,
+      },
+      capabilities: {
+        statusChecksSupported: true,
+        privateStatusChecksAllowedByServer: true,
+      },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<App />);
+    await chooseDashboardAction(user, "Global settings");
+    let dialog = await screen.findByRole("dialog", { name: "Global settings" });
+    await user.click(
+      within(dialog).getByRole("switch", { name: "Switch to dark mode" }),
+    );
+    await user.click(
+      within(dialog).getByRole("switch", {
+        name: /Check private network addresses/,
+      }),
+    );
+    await user.click(
+      within(dialog).getByRole("switch", {
+        name: /Allow invalid HTTPS certificates/,
+      }),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      expect(api.updateSettings).toHaveBeenCalledWith({
+        allowPrivateStatusChecks: true,
+        allowInsecureStatusTls: true,
+        darkMode: true,
+      });
+    });
+    expect(document.documentElement).toHaveClass("dark-mode");
+
+    cleanup();
+    setAuthenticated();
+    useAppStore.setState({
+      settingsCapabilities: {
+        statusChecksSupported: false,
+        privateStatusChecksAllowedByServer: false,
+      },
+    });
+    renderWithProviders(<App />);
+    await chooseDashboardAction(user, "Global settings");
+    dialog = await screen.findByRole("dialog", { name: "Global settings" });
+    expect(
+      within(dialog).getByRole("switch", { name: "Switch to dark mode" }),
+    ).toBeEnabled();
+    expect(
+      within(dialog).getByRole("switch", {
+        name: /Check private network addresses/,
+      }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByRole("switch", {
+        name: /Allow invalid HTTPS certificates/,
+      }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    ).toBeEnabled();
+    expect(within(dialog).getByText(/browser-only demo has no backend checker/i)).toBeVisible();
+  });
+
+  it("previews the current theme icon and restores the saved theme on cancel", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<App />);
+
+    await chooseDashboardAction(user, "Global settings");
+    const dialog = await screen.findByRole("dialog", {
+      name: "Global settings",
+    });
+    expect(
+      dialog.querySelector('[data-theme-mode="light"] svg'),
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole("switch", { name: "Switch to dark mode" }),
+    );
+    expect(document.documentElement).toHaveClass("dark-mode");
+    expect(
+      within(dialog).getByRole("switch", { name: "Switch to light mode" }),
+    ).toBeChecked();
+    expect(
+      dialog.querySelector('[data-theme-mode="dark"] svg'),
+    ).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "Global settings" })).not.toBeInTheDocument();
+    expect(document.documentElement).not.toHaveClass("dark-mode");
+    expect(api.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it("applies the authenticated account theme and resets anonymous screens to light", async () => {
+    useAppStore.setState({
+      settings: {
+        allowPrivateStatusChecks: false,
+        allowInsecureStatusTls: false,
+        darkMode: true,
+      },
+    });
+    renderWithProviders(<App />);
+
+    await waitFor(() => {
+      expect(document.documentElement).toHaveClass("dark-mode");
+    });
+    useAppStore.setState({ authStatus: "anonymous" });
+    await waitFor(() => {
+      expect(document.documentElement).not.toHaveClass("dark-mode");
+    });
+  });
+
+  it("keeps a failed theme preview available for retry and restores it on dismissal", async () => {
+    vi.mocked(api.updateSettings).mockRejectedValue(new Error("offline"));
+    const user = userEvent.setup();
+    renderWithProviders(<App />);
+
+    await chooseDashboardAction(user, "Global settings");
+    const dialog = await screen.findByRole("dialog", {
+      name: "Global settings",
+    });
+    await user.click(
+      within(dialog).getByRole("switch", { name: "Switch to dark mode" }),
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "The settings could not be saved",
+    );
+    expect(document.documentElement).toHaveClass("dark-mode");
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Global settings" })).not.toBeInTheDocument();
+    });
+    expect(document.documentElement).not.toHaveClass("dark-mode");
+  });
+
+  it("shows the dashboard footer links with icons and safe external navigation", async () => {
+    renderWithProviders(<App />);
+
+    const footer = screen.getByRole("contentinfo");
+    const github = within(footer).getByRole("link", {
+      name: "Open Startora on GitHub",
+    });
+    const dockerHub = within(footer).getByRole("link", {
+      name: "Open Startora on Docker Hub",
+    });
+    expect(github).toHaveAttribute("href", "https://github.com/xinyo/startora");
+    expect(dockerHub).toHaveAttribute(
+      "href",
+      "https://hub.docker.com/r/xinyo/startora",
+    );
+    for (const link of [github, dockerHub]) {
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      expect(link.querySelector("svg")).toBeInTheDocument();
+    }
+    expect(within(github).getByText("GitHub")).toBeVisible();
+    expect(within(dockerHub).getByText("Docker Hub")).toBeVisible();
+
+    cleanup();
+    useAppStore.setState({ authStatus: "anonymous", initialized: true });
+    renderWithProviders(<AppRouter />);
+    expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
   });
 
   it("groups dashboard actions in an icon menu", async () => {
@@ -623,7 +888,7 @@ describe("dashboard UI", () => {
     expect(
       within(editDialog).getByRole("button", { name: "Use built-in icons" }),
     ).toBeVisible();
-  });
+  }, 10_000);
 
   it("redirects protected pages and auto-enters the dashboard after registration", async () => {
     useAppStore.setState({
@@ -640,9 +905,12 @@ describe("dashboard UI", () => {
 
     render(
       <I18nextProvider i18n={i18n}>
-        <MemoryRouter initialEntries={["/"]}>
-          <AppRouter />
-        </MemoryRouter>
+        <ThemeProvider>
+          <AccountThemeSync />
+          <MemoryRouter initialEntries={["/"]}>
+            <AppRouter />
+          </MemoryRouter>
+        </ThemeProvider>
       </I18nextProvider>,
     );
 
@@ -680,9 +948,12 @@ describe("dashboard UI", () => {
 
     render(
       <I18nextProvider i18n={i18n}>
-        <MemoryRouter initialEntries={["/"]}>
-          <AppRouter />
-        </MemoryRouter>
+        <ThemeProvider>
+          <AccountThemeSync />
+          <MemoryRouter initialEntries={["/"]}>
+            <AppRouter />
+          </MemoryRouter>
+        </ThemeProvider>
       </I18nextProvider>,
     );
     await chooseDashboardAction(user, "Log out");

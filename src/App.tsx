@@ -2,11 +2,13 @@ import AppLogo from "@/assets/logo-group.svg";
 import { DEFAULT_ICON_NAME, getIconUrl, loadIconUrl } from "@/assets/registry";
 import { Button } from "@/components/base/buttons/button";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
+import { Footer } from "@/components/application/footer";
 import { AppEditorDialog } from "@/components/dashboard/app-editor-dialog";
 import { CategorySection } from "@/components/dashboard/category-section";
 import type { CategoryDropPlacement } from "@/components/dashboard/category-section";
 import { DeleteAppDialog } from "@/components/dashboard/delete-app-dialog";
 import { ManageCategoriesDialog } from "@/components/dashboard/manage-categories-dialog";
+import { GlobalSettingsDialog } from "@/components/dashboard/global-settings-dialog";
 import { useAppStore } from "@/store";
 import type { AppItem } from "@/types/contracts";
 import { cx } from "@/utils/cx";
@@ -17,6 +19,7 @@ import {
   Folder,
   LogOut01,
   Plus,
+  Settings01,
   Trash01,
 } from "@untitledui/icons";
 import type { DragEvent } from "react";
@@ -58,6 +61,9 @@ function App() {
   const appIds = useAppStore((state) => state.appIds);
   const categoriesById = useAppStore((state) => state.categoriesById);
   const categoryIds = useAppStore((state) => state.categoryIds);
+  const statusesByAppId = useAppStore((state) => state.statusesByAppId);
+  const settings = useAppStore((state) => state.settings);
+  const refreshAppStatuses = useAppStore((state) => state.refreshAppStatuses);
   const errorCode = useAppStore((state) => state.errorCode);
   const initialized = useAppStore((state) => state.initialized);
   const logout = useAppStore((state) => state.logout);
@@ -67,10 +73,13 @@ function App() {
   const [editingApp, setEditingApp] = useState<AppItem | null>(null);
   const [deletingApp, setDeletingApp] = useState<AppItem | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [iconUrls, setIconUrls] = useState<Record<string, string>>({});
   const [isEditMode, setIsEditMode] = useState(false);
   const [draggedAppId, setDraggedAppId] = useState<number | null>(null);
-  const [appDropTarget, setAppDropTarget] = useState<AppDropTarget | null>(null);
+  const [appDropTarget, setAppDropTarget] = useState<AppDropTarget | null>(
+    null,
+  );
   const [draggedCategoryId, setDraggedCategoryId] = useState<number | null>(
     null,
   );
@@ -111,6 +120,45 @@ function App() {
 
     return { uncategorized, categorized };
   }, [apps]);
+
+  const appStatusRefreshKey = useMemo(
+    () => apps.map((appItem) => `${appItem.id}:${appItem.url}`).join("\u0000"),
+    [apps],
+  );
+
+  useEffect(() => {
+    let controller: AbortController | null = null;
+    const startRefresh = () => {
+      controller?.abort();
+      controller = new AbortController();
+      const signal = controller.signal;
+      queueMicrotask(() => {
+        if (!signal.aborted) {
+          void refreshAppStatuses(signal).catch(() => undefined);
+        }
+      });
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        startRefresh();
+      } else {
+        controller?.abort();
+        controller = null;
+      }
+    };
+
+    if (document.visibilityState === "visible") startRefresh();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      controller?.abort();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [
+    appStatusRefreshKey,
+    refreshAppStatuses,
+    settings.allowInsecureStatusTls,
+    settings.allowPrivateStatusChecks,
+  ]);
 
   useEffect(() => {
     const iconNames = apps
@@ -391,6 +439,10 @@ function App() {
     showDropAfter: boolean,
   ) => {
     const iconUrl = iconUrls[appItem.icon];
+    const storedStatus = statusesByAppId[appItem.id];
+    const serviceState =
+      storedStatus?.url === appItem.url ? storedStatus.state : "unknown";
+    const statusDescriptionId = `app-service-status-${appItem.id}`;
     return (
       <article
         className={cx(
@@ -458,6 +510,7 @@ function App() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={t("dashboard.openApp", { name: appItem.name })}
+          aria-describedby={statusDescriptionId}
           aria-disabled={isEditMode || undefined}
           tabIndex={isEditMode ? -1 : undefined}
           onClick={(event) => {
@@ -482,9 +535,21 @@ function App() {
               }}
             />
           )}
-          <span>
+          <span className="app-card-copy">
             <strong>{appItem.name}</strong>
-            <small>{hostnameFrom(appItem.url)}</small>
+            <span className="app-address-row">
+              <span
+                className={cx(
+                  "app-status-dot",
+                  `app-status-dot--${serviceState}`,
+                )}
+                aria-hidden="true"
+              />
+              <small>{hostnameFrom(appItem.url)}</small>
+            </span>
+            <span id={statusDescriptionId} className="sr-only">
+              {t(`serviceStatus.${serviceState}`)}
+            </span>
           </span>
         </a>
       </article>
@@ -564,13 +629,13 @@ function App() {
   };
 
   return (
-    <main className="dashboard-shell">
+    <>
+      <main className="dashboard-shell">
       <header className="dashboard-header">
         <div>
           <img className="eyebrow-logo mb-5" src={AppLogo}></img>
 
           <h1>{t("dashboard.greeting", { username: user?.username ?? "" })}</h1>
-          <p className="dashboard-subtitle">{t("dashboard.subtitle")}</p>
         </div>
         <div className="dashboard-actions">
           <Button iconLeading={Plus} onPress={openCreateDialog}>
@@ -588,6 +653,8 @@ function App() {
                     toggleEditMode();
                   } else if (key === "manage-categories") {
                     setCategoriesOpen(true);
+                  } else if (key === "global-settings") {
+                    setSettingsOpen(true);
                   } else if (key === "logout") {
                     void logout();
                   }
@@ -607,6 +674,11 @@ function App() {
                   id="manage-categories"
                   icon={Folder}
                   label={t("categories.manage")}
+                />
+                <Dropdown.Item
+                  id="global-settings"
+                  icon={Settings01}
+                  label={t("dashboard.globalSettings")}
                 />
                 <Dropdown.Separator />
                 <Dropdown.Item
@@ -676,7 +748,13 @@ function App() {
         isOpen={categoriesOpen}
         onOpenChange={setCategoriesOpen}
       />
-    </main>
+        <GlobalSettingsDialog
+          isOpen={settingsOpen}
+          onOpenChange={setSettingsOpen}
+        />
+      </main>
+      <Footer />
+    </>
   );
 }
 
