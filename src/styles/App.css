@@ -620,6 +620,15 @@ button {
   height: 1.25rem;
 }
 
+.app-reachability {
+  display: inline-flex;
+  flex: none;
+}
+
+.app-reachability[data-status="reachable"] {
+  color: var(--color-fg-success-primary);
+}
+
 .app-card-dropdown {
   position: absolute;
   top: var(--app-card-padding);

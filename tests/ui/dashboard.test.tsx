@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,7 +10,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -79,10 +80,7 @@ import App from "@/App";
 import { DEFAULT_ICON_NAME, getIconUrl } from "@/assets/registry";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
-import {
-  AccountThemeSync,
-  ThemeProvider,
-} from "@/providers/theme-provider";
+import { AccountThemeSync, ThemeProvider } from "@/providers/theme-provider";
 import { AppRouter } from "@/router";
 import { PASSWORD_LENGTH } from "@/shared/auth-policy";
 import { useAppStore } from "@/store";
@@ -167,44 +165,142 @@ async function chooseDashboardAction(
   user: ReturnType<typeof userEvent.setup>,
   name: string,
 ): Promise<void> {
-  await user.click(
-    screen.getByRole("button", { name: "Dashboard actions" }),
-  );
+  await user.click(screen.getByRole("button", { name: "Dashboard actions" }));
   await user.click(await screen.findByRole("menuitem", { name }));
 }
 
 describe("dashboard UI", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true,
-      value: "visible",
-    });
-    vi.mocked(api.refreshAppStatuses).mockResolvedValue({
-      statuses: [],
-      refreshInProgress: false,
-    });
-    vi.mocked(api.getAppStatuses).mockResolvedValue({
-      statuses: [],
-      refreshInProgress: false,
-    });
-    vi.mocked(api.getSettings).mockResolvedValue({
-      settings: {
-        allowPrivateStatusChecks: false,
-        allowInsecureStatusTls: false,
-        darkMode: false,
-      },
-      capabilities: {
-        statusChecksSupported: true,
-        privateStatusChecksAllowedByServer: false,
-      },
-    });
+    vi.resetAllMocks();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.error()));
+    const emptyStatuses = { statuses: [], refreshInProgress: false };
+    vi.mocked(api.refreshAppStatuses).mockResolvedValue(emptyStatuses);
+    vi.mocked(api.getAppStatuses).mockResolvedValue(emptyStatuses);
     setAuthenticated();
+    const { settings, settingsCapabilities } = useAppStore.getState();
+    vi.mocked(api.getSettings).mockResolvedValue({
+      settings,
+      capabilities: settingsCapabilities,
+    });
   });
 
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
     document.documentElement.classList.remove("dark-mode");
+  });
+
+  it("shows reachable dots for a private HTTP app and the Tailscale admin URL", async () => {
+    const privateUrl = "http://10.155.129.107:4533/";
+    const tailscaleUrl = "https://login.tailscale.com/admin/machines";
+    const opaque = Response.error();
+    Object.defineProperty(opaque, "type", { value: "opaque" });
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      if (url === privateUrl) return new Response(null, { status: 405 });
+      if (url === tailscaleUrl) return opaque;
+      throw new TypeError("Failed to fetch");
+    });
+    setAuthenticated([
+      { ...firstApp, name: "Music", url: privateUrl },
+      { ...firstApp, id: 2, name: "Tailscale", url: tailscaleUrl, sortId: 1 },
+      { ...firstApp, id: 3, name: "Unavailable", sortId: 2 },
+    ]);
+    const status = {
+      appId: firstApp.id,
+      url: privateUrl,
+      state: "blocked" as const,
+      checkedAt: null,
+    };
+    useAppStore.setState({ statusesByAppId: { [firstApp.id]: status } });
+    vi.mocked(api.refreshAppStatuses).mockResolvedValue({
+      statuses: [status],
+      refreshInProgress: false,
+    });
+    renderWithProviders(<App />);
+
+    for (const name of ["Music", "Tailscale"]) {
+      const link = await screen.findByRole("link", {
+        name: `Open ${name}`,
+        description: "Reachable",
+      });
+      expect(link.querySelector(".app-reachability")).toHaveAttribute(
+        "data-status",
+        "reachable",
+      );
+    }
+    expect(
+      await screen.findByRole("link", {
+        name: "Open Unavailable",
+        description: "Reachability could not be verified",
+      }),
+    ).toBeVisible();
+    expect(fetch).toHaveBeenCalledWith(
+      privateUrl,
+      expect.objectContaining({
+        method: "HEAD",
+        mode: "no-cors",
+        targetAddressSpace: "local",
+      }),
+    );
+    expect(fetch).toHaveBeenCalledWith(
+      tailscaleUrl,
+      expect.objectContaining({ method: "HEAD", mode: "no-cors" }),
+    );
+  });
+
+  it("checks once on load and again when returning to the dashboard", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetch).mockResolvedValueOnce(new Response());
+      setAuthenticated([firstApp]);
+      renderWithProviders(
+        <StrictMode>
+          <App />
+        </StrictMode>,
+      );
+      await act(async () => {});
+      const link = screen.getByRole("link", { name: "Open Missing icon app" });
+      expect(link).toHaveAccessibleDescription("Reachable");
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      await act(() => vi.advanceTimersByTimeAsync(120_000));
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      hidden.mockReturnValue(true);
+      fireEvent(document, new Event("visibilitychange"));
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      hidden.mockReturnValue(false);
+      await act(async () => {
+        fireEvent(document, new Event("visibilitychange"));
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(link).toHaveAccessibleDescription(
+        "Reachability could not be verified",
+      );
+    } finally {
+      vi.useRealTimers();
+      hidden.mockRestore();
+    }
+  });
+
+  it("waits until a dashboard opened in a background tab is visible", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    try {
+      setAuthenticated([firstApp]);
+      renderWithProviders(<App />);
+      await act(async () => {});
+      expect(fetch).not.toHaveBeenCalled();
+
+      hidden.mockReturnValue(false);
+      await act(async () => {
+        fireEvent(document, new Event("visibilitychange"));
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      hidden.mockRestore();
+    }
   });
 
   it("shows the username, safe external link attributes, and missing-icon fallback", async () => {
@@ -239,29 +335,65 @@ describe("dashboard UI", () => {
     });
     renderWithProviders(<App />);
 
+    await act(async () => {});
+    expect(fetch).toHaveBeenCalledWith(firstApp.url, expect.anything());
     const link = screen.getByRole("link", { name: "Open Missing icon app" });
     expect(link).toHaveAccessibleDescription("Service available");
     const addressRow = screen.getByText("example.com").closest("span");
-    expect(addressRow?.querySelector(".app-status-dot--available")).toBeVisible();
+    expect(
+      addressRow?.querySelector(".app-status-dot--available"),
+    ).toBeVisible();
+  });
+
+  it("uses browser reachability when the demo has no server checker", async () => {
+    setAuthenticated([firstApp]);
+    useAppStore.setState({
+      settingsCapabilities: {
+        statusChecksSupported: false,
+        privateStatusChecksAllowedByServer: false,
+      },
+    });
+    vi.mocked(api.refreshAppStatuses).mockResolvedValue({
+      statuses: [
+        {
+          appId: firstApp.id,
+          url: firstApp.url,
+          state: "unavailable",
+          checkedAt: null,
+        },
+      ],
+      refreshInProgress: false,
+    });
+    renderWithProviders(<App />);
+
+    const link = await screen.findByRole("link", {
+      name: "Open Missing icon app",
+      description: "Reachability could not be verified",
+    });
+    expect(link).toBeVisible();
   });
 
   it("refreshes on mount and when the page becomes visible", async () => {
-    setAuthenticated([firstApp]);
-    renderWithProviders(<App />);
-    await waitFor(() => expect(api.refreshAppStatuses).toHaveBeenCalledTimes(1));
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    visibility.mockReturnValue("visible");
+    try {
+      setAuthenticated([firstApp]);
+      renderWithProviders(<App />);
+      await waitFor(() =>
+        expect(api.refreshAppStatuses).toHaveBeenCalledTimes(1),
+      );
 
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true,
-      value: "hidden",
-    });
-    fireEvent(document, new Event("visibilitychange"));
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true,
-      value: "visible",
-    });
-    fireEvent(document, new Event("visibilitychange"));
+      visibility.mockReturnValue("hidden");
+      fireEvent(document, new Event("visibilitychange"));
+      visibility.mockReturnValue("visible");
+      fireEvent(document, new Event("visibilitychange"));
 
-    await waitFor(() => expect(api.refreshAppStatuses).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(api.refreshAppStatuses).toHaveBeenCalledTimes(2),
+      );
+    } finally {
+      visibility.mockRestore();
+    }
   });
 
   it("saves global settings and keeps theme available in demo capability mode", async () => {
@@ -299,7 +431,9 @@ describe("dashboard UI", () => {
         name: /Allow invalid HTTPS certificates/,
       }),
     );
-    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
     await waitFor(() => {
       expect(api.updateSettings).toHaveBeenCalledWith({
         allowPrivateStatusChecks: true,
@@ -336,7 +470,9 @@ describe("dashboard UI", () => {
     expect(
       within(dialog).getByRole("button", { name: "Save changes" }),
     ).toBeEnabled();
-    expect(within(dialog).getByText(/browser-only demo has no backend checker/i)).toBeVisible();
+    expect(
+      within(dialog).getByText(/browser-only demo has no backend checker/i),
+    ).toBeVisible();
   });
 
   it("previews the current theme icon and restores the saved theme on cancel", async () => {
@@ -363,7 +499,9 @@ describe("dashboard UI", () => {
     ).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog", { name: "Global settings" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Global settings" }),
+    ).not.toBeInTheDocument();
     expect(document.documentElement).not.toHaveClass("dark-mode");
     expect(api.updateSettings).not.toHaveBeenCalled();
   });
@@ -409,7 +547,9 @@ describe("dashboard UI", () => {
     expect(document.documentElement).toHaveClass("dark-mode");
     await user.keyboard("{Escape}");
     await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Global settings" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("dialog", { name: "Global settings" }),
+      ).not.toBeInTheDocument();
     });
     expect(document.documentElement).not.toHaveClass("dark-mode");
   });
@@ -453,9 +593,7 @@ describe("dashboard UI", () => {
       screen.queryByRole("menuitem", { name: "Manage categories" }),
     ).not.toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole("button", { name: "Dashboard actions" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Dashboard actions" }));
 
     const editModeItem = await screen.findByRole("menuitem", {
       name: "Enter edit mode",
@@ -463,9 +601,16 @@ describe("dashboard UI", () => {
     const manageCategoriesItem = screen.getByRole("menuitem", {
       name: "Manage categories",
     });
+    const globalSettingsItem = screen.getByRole("menuitem", {
+      name: "Global settings",
+    });
     const logoutItem = screen.getByRole("menuitem", { name: "Log out" });
     expect(editModeItem.querySelector("svg")).toBeInTheDocument();
     expect(manageCategoriesItem.querySelector("svg")).toBeInTheDocument();
+    expect(globalSettingsItem.querySelector("svg")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     expect(logoutItem.querySelector("svg")).toBeInTheDocument();
     expect(logoutItem.previousElementSibling).toHaveAttribute(
       "role",
