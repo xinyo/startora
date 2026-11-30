@@ -80,10 +80,7 @@ import App from "@/App";
 import { DEFAULT_ICON_NAME, getIconUrl } from "@/assets/registry";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
-import {
-  AccountThemeSync,
-  ThemeProvider,
-} from "@/providers/theme-provider";
+import { AccountThemeSync, ThemeProvider } from "@/providers/theme-provider";
 import { AppRouter } from "@/router";
 import { PASSWORD_LENGTH } from "@/shared/auth-policy";
 import { useAppStore } from "@/store";
@@ -168,50 +165,19 @@ async function chooseDashboardAction(
   user: ReturnType<typeof userEvent.setup>,
   name: string,
 ): Promise<void> {
-  await user.click(
-    screen.getByRole("button", { name: "Dashboard actions" }),
-  );
+  await user.click(screen.getByRole("button", { name: "Dashboard actions" }));
   await user.click(await screen.findByRole("menuitem", { name }));
 }
 
 describe("dashboard UI", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-<<<<<<< HEAD
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true,
-      value: "visible",
-    });
-    vi.mocked(api.refreshAppStatuses).mockResolvedValue({
-      statuses: [],
-      refreshInProgress: false,
-    });
-    vi.mocked(api.getAppStatuses).mockResolvedValue({
-      statuses: [],
-      refreshInProgress: false,
-    });
-    vi.mocked(api.getSettings).mockResolvedValue({
-      settings: {
-        allowPrivateStatusChecks: false,
-        allowInsecureStatusTls: false,
-        darkMode: false,
-      },
-      capabilities: {
-        statusChecksSupported: true,
-        privateStatusChecksAllowedByServer: false,
-      },
-    });
-=======
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.error()));
->>>>>>> 46cbdcd (fix accessiblity check)
     setAuthenticated();
   });
 
   afterEach(() => {
     cleanup();
-<<<<<<< HEAD
-    document.documentElement.classList.remove("dark-mode");
-=======
     vi.unstubAllGlobals();
   });
 
@@ -250,7 +216,11 @@ describe("dashboard UI", () => {
     ).toBeVisible();
     expect(fetch).toHaveBeenCalledWith(
       privateUrl,
-      expect.objectContaining({ method: "HEAD", mode: "no-cors", targetAddressSpace: "local" }),
+      expect.objectContaining({
+        method: "HEAD",
+        mode: "no-cors",
+        targetAddressSpace: "local",
+      }),
     );
     expect(fetch).toHaveBeenCalledWith(
       tailscaleUrl,
@@ -286,7 +256,9 @@ describe("dashboard UI", () => {
         fireEvent(document, new Event("visibilitychange"));
       });
       expect(fetch).toHaveBeenCalledTimes(2);
-      expect(link).toHaveAccessibleDescription("Reachability could not be verified");
+      expect(link).toHaveAccessibleDescription(
+        "Reachability could not be verified",
+      );
     } finally {
       vi.useRealTimers();
       hidden.mockRestore();
@@ -309,7 +281,6 @@ describe("dashboard UI", () => {
     } finally {
       hidden.mockRestore();
     }
->>>>>>> 46cbdcd (fix accessiblity check)
   });
 
   it("shows the username, safe external link attributes, and missing-icon fallback", async () => {
@@ -347,13 +318,17 @@ describe("dashboard UI", () => {
     const link = screen.getByRole("link", { name: "Open Missing icon app" });
     expect(link).toHaveAccessibleDescription("Service available");
     const addressRow = screen.getByText("example.com").closest("span");
-    expect(addressRow?.querySelector(".app-status-dot--available")).toBeVisible();
+    expect(
+      addressRow?.querySelector(".app-status-dot--available"),
+    ).toBeVisible();
   });
 
   it("refreshes on mount and when the page becomes visible", async () => {
     setAuthenticated([firstApp]);
     renderWithProviders(<App />);
-    await waitFor(() => expect(api.refreshAppStatuses).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(api.refreshAppStatuses).toHaveBeenCalledTimes(1),
+    );
 
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
@@ -366,7 +341,9 @@ describe("dashboard UI", () => {
     });
     fireEvent(document, new Event("visibilitychange"));
 
-    await waitFor(() => expect(api.refreshAppStatuses).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(api.refreshAppStatuses).toHaveBeenCalledTimes(2),
+    );
   });
 
   it("saves global settings and keeps theme available in demo capability mode", async () => {
@@ -404,7 +381,9 @@ describe("dashboard UI", () => {
         name: /Allow invalid HTTPS certificates/,
       }),
     );
-    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
     await waitFor(() => {
       expect(api.updateSettings).toHaveBeenCalledWith({
         allowPrivateStatusChecks: true,
@@ -441,7 +420,9 @@ describe("dashboard UI", () => {
     expect(
       within(dialog).getByRole("button", { name: "Save changes" }),
     ).toBeEnabled();
-    expect(within(dialog).getByText(/browser-only demo has no backend checker/i)).toBeVisible();
+    expect(
+      within(dialog).getByText(/browser-only demo has no backend checker/i),
+    ).toBeVisible();
   });
 
   it("previews the current theme icon and restores the saved theme on cancel", async () => {
@@ -468,7 +449,9 @@ describe("dashboard UI", () => {
     ).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog", { name: "Global settings" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Global settings" }),
+    ).not.toBeInTheDocument();
     expect(document.documentElement).not.toHaveClass("dark-mode");
     expect(api.updateSettings).not.toHaveBeenCalled();
   });
@@ -514,7 +497,9 @@ describe("dashboard UI", () => {
     expect(document.documentElement).toHaveClass("dark-mode");
     await user.keyboard("{Escape}");
     await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Global settings" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("dialog", { name: "Global settings" }),
+      ).not.toBeInTheDocument();
     });
     expect(document.documentElement).not.toHaveClass("dark-mode");
   });
@@ -558,9 +543,7 @@ describe("dashboard UI", () => {
       screen.queryByRole("menuitem", { name: "Manage categories" }),
     ).not.toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole("button", { name: "Dashboard actions" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Dashboard actions" }));
 
     const editModeItem = await screen.findByRole("menuitem", {
       name: "Enter edit mode",

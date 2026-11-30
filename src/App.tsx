@@ -2,32 +2,17 @@ import AppLogo from "@/assets/logo-group.svg";
 import { loadIconUrl } from "@/assets/registry";
 import { Button } from "@/components/base/buttons/button";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
-<<<<<<< HEAD
-import { Footer } from "@/components/application/footer";
-=======
 import { AppCardContent } from "@/components/dashboard/app-card-content";
->>>>>>> 46cbdcd (fix accessiblity check)
 import { AppEditorDialog } from "@/components/dashboard/app-editor-dialog";
-import { CategorySection } from "@/components/dashboard/category-section";
 import type { CategoryDropPlacement } from "@/components/dashboard/category-section";
+import { CategorySection } from "@/components/dashboard/category-section";
 import { DeleteAppDialog } from "@/components/dashboard/delete-app-dialog";
-import { ManageCategoriesDialog } from "@/components/dashboard/manage-categories-dialog";
 import { GlobalSettingsDialog } from "@/components/dashboard/global-settings-dialog";
+import { ManageCategoriesDialog } from "@/components/dashboard/manage-categories-dialog";
 import { useAppStore } from "@/store";
 import type { AppItem } from "@/types/contracts";
 import { cx } from "@/utils/cx";
-import {
-  Check,
-  Edit01,
-  Folder,
-  LogOut01,
-  Plus,
-<<<<<<< HEAD
-  Settings01,
-  Trash01,
-=======
->>>>>>> 46cbdcd (fix accessiblity check)
-} from "@untitledui/icons";
+import { Check, Edit01, Folder, LogOut01, Plus } from "@untitledui/icons";
 import type { DragEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -465,93 +450,6 @@ function App() {
         }}
         onDragEnd={clearAppDragState}
       >
-<<<<<<< HEAD
-        {!isEditMode && (
-          <Dropdown.Root>
-            <div className="app-card-dropdown">
-              <Dropdown.DotsButton
-                aria-label={t("dashboard.appCardMenu", { name: appItem.name })}
-              />
-            </div>
-            <Dropdown.Popover className="w-28">
-              <Dropdown.Menu
-                onAction={(key) => {
-                  if (key === "edit") {
-                    openEditDialog(appItem);
-                  } else if (key === "delete") {
-                    setDeletingApp(appItem);
-                  }
-                }}
-              >
-                <Dropdown.Item
-                  id="edit"
-                  icon={Edit01}
-                  label={t("common.edit")}
-                />
-                <Dropdown.Item
-                  id="delete"
-                  icon={Trash01}
-                  label={t("common.delete")}
-                  className="dropdown-item-destructive"
-                />
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown.Root>
-        )}
-        {isEditMode && (
-          <span className="app-card-drag-handle" aria-hidden="true">
-            <DotsGrid aria-hidden="true" />
-          </span>
-        )}
-        <a
-          className="app-link"
-          href={appItem.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={t("dashboard.openApp", { name: appItem.name })}
-          aria-describedby={statusDescriptionId}
-          aria-disabled={isEditMode || undefined}
-          tabIndex={isEditMode ? -1 : undefined}
-          onClick={(event) => {
-            if (isEditMode) {
-              event.preventDefault();
-            }
-          }}
-        >
-          {iconUrl && (
-            <img
-              src={iconUrl}
-              alt=""
-              className="app-icon"
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={(event) => {
-                const fallbackUrl = getIconUrl(DEFAULT_ICON_NAME);
-                if (event.currentTarget.getAttribute("src") !== fallbackUrl) {
-                  event.currentTarget.src = fallbackUrl;
-                }
-              }}
-            />
-          )}
-          <span className="app-card-copy">
-            <strong>{appItem.name}</strong>
-            <span className="app-address-row">
-              <span
-                className={cx(
-                  "app-status-dot",
-                  `app-status-dot--${serviceState}`,
-                )}
-                aria-hidden="true"
-              />
-              <small>{hostnameFrom(appItem.url)}</small>
-            </span>
-            <span id={statusDescriptionId} className="sr-only">
-              {t(`serviceStatus.${serviceState}`)}
-            </span>
-          </span>
-        </a>
-=======
         <AppCardContent
           appItem={appItem}
           iconUrl={iconUrl}
@@ -559,7 +457,6 @@ function App() {
           onEdit={() => openEditDialog(appItem)}
           onDelete={() => setDeletingApp(appItem)}
         />
->>>>>>> 46cbdcd (fix accessiblity check)
       </article>
     );
   };
@@ -639,123 +536,125 @@ function App() {
   return (
     <>
       <main className="dashboard-shell">
-      <header className="dashboard-header">
-        <div>
-          <img className="eyebrow-logo mb-5" src={AppLogo}></img>
+        <header className="dashboard-header">
+          <div>
+            <img className="eyebrow-logo mb-5" src={AppLogo}></img>
 
-          <h1>{t("dashboard.greeting", { username: user?.username ?? "" })}</h1>
-        </div>
-        <div className="dashboard-actions">
-          <Button iconLeading={Plus} onPress={openCreateDialog}>
-            {t("dashboard.addApp")}
-          </Button>
-          <Dropdown.Root>
-            <Dropdown.DotsButton
-              className="dashboard-actions-menu-button"
-              aria-label={t("dashboard.actionsMenu")}
-            />
-            <Dropdown.Popover className="w-52">
-              <Dropdown.Menu
-                onAction={(key) => {
-                  if (key === "edit-mode") {
-                    toggleEditMode();
-                  } else if (key === "manage-categories") {
-                    setCategoriesOpen(true);
-                  } else if (key === "global-settings") {
-                    setSettingsOpen(true);
-                  } else if (key === "logout") {
-                    void logout();
-                  }
-                }}
-              >
-                <Dropdown.Item
-                  id="edit-mode"
-                  icon={isEditMode ? Check : Edit01}
-                  label={t(
-                    isEditMode
-                      ? "dashboard.exitEditMode"
-                      : "dashboard.enterEditMode",
-                  )}
-                  isDisabled={isSavingOrder}
-                />
-                <Dropdown.Item
-                  id="manage-categories"
-                  icon={Folder}
-                  label={t("categories.manage")}
-                />
-                <Dropdown.Item
-                  id="global-settings"
-                  icon={Settings01}
-                  label={t("dashboard.globalSettings")}
-                />
-                <Dropdown.Separator />
-                <Dropdown.Item
-                  id="logout"
-                  icon={LogOut01}
-                  label={t("dashboard.logout")}
-                  className="dropdown-item-destructive"
-                />
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown.Root>
-        </div>
-      </header>
+            <h1>
+              {t("dashboard.greeting", { username: user?.username ?? "" })}
+            </h1>
+          </div>
+          <div className="dashboard-actions">
+            <Button iconLeading={Plus} onPress={openCreateDialog}>
+              {t("dashboard.addApp")}
+            </Button>
+            <Dropdown.Root>
+              <Dropdown.DotsButton
+                className="dashboard-actions-menu-button"
+                aria-label={t("dashboard.actionsMenu")}
+              />
+              <Dropdown.Popover className="w-52">
+                <Dropdown.Menu
+                  onAction={(key) => {
+                    if (key === "edit-mode") {
+                      toggleEditMode();
+                    } else if (key === "manage-categories") {
+                      setCategoriesOpen(true);
+                    } else if (key === "global-settings") {
+                      setSettingsOpen(true);
+                    } else if (key === "logout") {
+                      void logout();
+                    }
+                  }}
+                >
+                  <Dropdown.Item
+                    id="edit-mode"
+                    icon={isEditMode ? Check : Edit01}
+                    label={t(
+                      isEditMode
+                        ? "dashboard.exitEditMode"
+                        : "dashboard.enterEditMode",
+                    )}
+                    isDisabled={isSavingOrder}
+                  />
+                  <Dropdown.Item
+                    id="manage-categories"
+                    icon={Folder}
+                    label={t("categories.manage")}
+                  />
+                  <Dropdown.Item
+                    id="global-settings"
+                    icon={Settings01}
+                    label={t("dashboard.globalSettings")}
+                  />
+                  <Dropdown.Separator />
+                  <Dropdown.Item
+                    id="logout"
+                    icon={LogOut01}
+                    label={t("dashboard.logout")}
+                    className="dropdown-item-destructive"
+                  />
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown.Root>
+          </div>
+        </header>
 
-      {errorCode === "APPS_LOAD_FAILED" && (
-        <p className="page-alert" role="alert">
-          {t("dashboard.loadFailed")}
-        </p>
-      )}
+        {errorCode === "APPS_LOAD_FAILED" && (
+          <p className="page-alert" role="alert">
+            {t("dashboard.loadFailed")}
+          </p>
+        )}
 
-      {reorderFailed && (
-        <p className="page-alert" role="alert">
-          {t("dashboard.reorderFailed")}
-        </p>
-      )}
+        {reorderFailed && (
+          <p className="page-alert" role="alert">
+            {t("dashboard.reorderFailed")}
+          </p>
+        )}
 
-      {initialized && apps.length === 0 && !isEditMode ? (
-        <section className="empty-state">
-          <Button
-            className="empty-icon u-press"
-            aria-hidden="true"
-            onPress={openCreateDialog}
-          >
-            +
-          </Button>
-          <h2>{t("dashboard.noAppsTitle")}</h2>
-          <p>{t("dashboard.noAppsBody")}</p>
-        </section>
-      ) : (
-        <>
-          {(isEditMode || groupedApps.uncategorized.length > 0) &&
-            renderCategory(null, groupedApps.uncategorized)}
-          {categoryIds.map((catId) => {
-            const category = categoriesById[catId];
-            const catApps = groupedApps.categorized[catId] ?? [];
-            return category
-              ? renderCategory(catId, catApps, category.name)
-              : null;
-          })}
-        </>
-      )}
+        {initialized && apps.length === 0 && !isEditMode ? (
+          <section className="empty-state">
+            <Button
+              className="empty-icon u-press"
+              aria-hidden="true"
+              onPress={openCreateDialog}
+            >
+              +
+            </Button>
+            <h2>{t("dashboard.noAppsTitle")}</h2>
+            <p>{t("dashboard.noAppsBody")}</p>
+          </section>
+        ) : (
+          <>
+            {(isEditMode || groupedApps.uncategorized.length > 0) &&
+              renderCategory(null, groupedApps.uncategorized)}
+            {categoryIds.map((catId) => {
+              const category = categoriesById[catId];
+              const catApps = groupedApps.categorized[catId] ?? [];
+              return category
+                ? renderCategory(catId, catApps, category.name)
+                : null;
+            })}
+          </>
+        )}
 
-      <AppEditorDialog
-        appItem={editingApp}
-        isOpen={editorOpen}
-        onOpenChange={setEditorOpen}
-      />
-      <DeleteAppDialog
-        appItem={deletingApp}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) {
-            setDeletingApp(null);
-          }
-        }}
-      />
-      <ManageCategoriesDialog
-        isOpen={categoriesOpen}
-        onOpenChange={setCategoriesOpen}
-      />
+        <AppEditorDialog
+          appItem={editingApp}
+          isOpen={editorOpen}
+          onOpenChange={setEditorOpen}
+        />
+        <DeleteAppDialog
+          appItem={deletingApp}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) {
+              setDeletingApp(null);
+            }
+          }}
+        />
+        <ManageCategoriesDialog
+          isOpen={categoriesOpen}
+          onOpenChange={setCategoriesOpen}
+        />
         <GlobalSettingsDialog
           isOpen={settingsOpen}
           onOpenChange={setSettingsOpen}
