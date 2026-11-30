@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,7 +10,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -176,6 +177,7 @@ async function chooseDashboardAction(
 describe("dashboard UI", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+<<<<<<< HEAD
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
       value: "visible",
@@ -199,12 +201,115 @@ describe("dashboard UI", () => {
         privateStatusChecksAllowedByServer: false,
       },
     });
+=======
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.error()));
+>>>>>>> 46cbdcd (fix accessiblity check)
     setAuthenticated();
   });
 
   afterEach(() => {
     cleanup();
+<<<<<<< HEAD
     document.documentElement.classList.remove("dark-mode");
+=======
+    vi.unstubAllGlobals();
+  });
+
+  it("shows reachable dots for a private HTTP app and the Tailscale admin URL", async () => {
+    const privateUrl = "http://10.155.129.107:4533/";
+    const tailscaleUrl = "https://login.tailscale.com/admin/machines";
+    const opaque = Response.error();
+    Object.defineProperty(opaque, "type", { value: "opaque" });
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      if (url === privateUrl) return new Response(null, { status: 405 });
+      if (url === tailscaleUrl) return opaque;
+      throw new TypeError("Failed to fetch");
+    });
+    setAuthenticated([
+      { ...firstApp, name: "Music", url: privateUrl },
+      { ...firstApp, id: 2, name: "Tailscale", url: tailscaleUrl, sortId: 1 },
+      { ...firstApp, id: 3, name: "Unavailable", sortId: 2 },
+    ]);
+    renderWithProviders(<App />);
+
+    for (const name of ["Music", "Tailscale"]) {
+      const link = await screen.findByRole("link", {
+        name: `Open ${name}`,
+        description: "Reachable",
+      });
+      expect(link.querySelector(".app-reachability")).toHaveAttribute(
+        "data-status",
+        "reachable",
+      );
+    }
+    expect(
+      await screen.findByRole("link", {
+        name: "Open Unavailable",
+        description: "Reachability could not be verified",
+      }),
+    ).toBeVisible();
+    expect(fetch).toHaveBeenCalledWith(
+      privateUrl,
+      expect.objectContaining({ method: "HEAD", mode: "no-cors", targetAddressSpace: "local" }),
+    );
+    expect(fetch).toHaveBeenCalledWith(
+      tailscaleUrl,
+      expect.objectContaining({ method: "HEAD", mode: "no-cors" }),
+    );
+  });
+
+  it("checks once on load and again when returning to the dashboard", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetch).mockResolvedValueOnce(new Response());
+      setAuthenticated([firstApp]);
+      renderWithProviders(
+        <StrictMode>
+          <App />
+        </StrictMode>,
+      );
+      await act(async () => {});
+      const link = screen.getByRole("link", { name: "Open Missing icon app" });
+      expect(link).toHaveAccessibleDescription("Reachable");
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      await act(() => vi.advanceTimersByTimeAsync(120_000));
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      hidden.mockReturnValue(true);
+      fireEvent(document, new Event("visibilitychange"));
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      hidden.mockReturnValue(false);
+      await act(async () => {
+        fireEvent(document, new Event("visibilitychange"));
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(link).toHaveAccessibleDescription("Reachability could not be verified");
+    } finally {
+      vi.useRealTimers();
+      hidden.mockRestore();
+    }
+  });
+
+  it("waits until a dashboard opened in a background tab is visible", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    try {
+      setAuthenticated([firstApp]);
+      renderWithProviders(<App />);
+      await act(async () => {});
+      expect(fetch).not.toHaveBeenCalled();
+
+      hidden.mockReturnValue(false);
+      await act(async () => {
+        fireEvent(document, new Event("visibilitychange"));
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      hidden.mockRestore();
+    }
+>>>>>>> 46cbdcd (fix accessiblity check)
   });
 
   it("shows the username, safe external link attributes, and missing-icon fallback", async () => {

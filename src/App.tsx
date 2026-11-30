@@ -1,8 +1,12 @@
 import AppLogo from "@/assets/logo-group.svg";
-import { DEFAULT_ICON_NAME, getIconUrl, loadIconUrl } from "@/assets/registry";
+import { loadIconUrl } from "@/assets/registry";
 import { Button } from "@/components/base/buttons/button";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
+<<<<<<< HEAD
 import { Footer } from "@/components/application/footer";
+=======
+import { AppCardContent } from "@/components/dashboard/app-card-content";
+>>>>>>> 46cbdcd (fix accessiblity check)
 import { AppEditorDialog } from "@/components/dashboard/app-editor-dialog";
 import { CategorySection } from "@/components/dashboard/category-section";
 import type { CategoryDropPlacement } from "@/components/dashboard/category-section";
@@ -14,13 +18,15 @@ import type { AppItem } from "@/types/contracts";
 import { cx } from "@/utils/cx";
 import {
   Check,
-  DotsGrid,
   Edit01,
   Folder,
   LogOut01,
   Plus,
+<<<<<<< HEAD
   Settings01,
   Trash01,
+=======
+>>>>>>> 46cbdcd (fix accessiblity check)
 } from "@untitledui/icons";
 import type { DragEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -35,14 +41,6 @@ interface CategoryOrderDropTarget {
   categoryId: number;
   position: number;
   placement: CategoryDropPlacement;
-}
-
-function hostnameFrom(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return url;
-  }
 }
 
 function isRemoteIconUrl(icon: string): boolean {
@@ -467,6 +465,7 @@ function App() {
         }}
         onDragEnd={clearAppDragState}
       >
+<<<<<<< HEAD
         {!isEditMode && (
           <Dropdown.Root>
             <div className="app-card-dropdown">
@@ -552,6 +551,15 @@ function App() {
             </span>
           </span>
         </a>
+=======
+        <AppCardContent
+          appItem={appItem}
+          iconUrl={iconUrl}
+          isEditMode={isEditMode}
+          onEdit={() => openEditDialog(appItem)}
+          onDelete={() => setDeletingApp(appItem)}
+        />
+>>>>>>> 46cbdcd (fix accessiblity check)
       </article>
     );
   };

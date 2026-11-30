@@ -620,6 +620,20 @@ button {
   height: 1.25rem;
 }
 
+.app-reachability {
+  display: inline-block;
+  margin-inline-end: 0.35rem;
+  vertical-align: 0.075em;
+}
+
+.app-reachability svg {
+  display: inline-block;
+}
+
+.app-reachability[data-status="reachable"] {
+  color: var(--color-fg-success-primary);
+}
+
 .app-card-dropdown {
   position: absolute;
   top: var(--app-card-padding);
