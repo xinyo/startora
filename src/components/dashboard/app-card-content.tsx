@@ -3,7 +3,8 @@ import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { Dot } from "@/components/foundations/dot-icon";
 import { checkAppReachability } from "@/lib/app-reachability";
 import type { AppReachability } from "@/lib/app-reachability";
-import type { AppItem } from "@/types/contracts";
+import type { AppItem, AppServiceState } from "@/types/contracts";
+import { cx } from "@/utils/cx";
 import { DotsGrid, Edit01, Trash01 } from "@untitledui/icons";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,6 +12,7 @@ import { useTranslation } from "react-i18next";
 interface AppCardContentProps {
   appItem: AppItem;
   iconUrl?: string;
+  serviceState?: AppServiceState;
   isEditMode: boolean;
   onEdit(): void;
   onDelete(): void;
@@ -27,6 +29,7 @@ function hostnameFrom(url: string): string {
 export function AppCardContent({
   appItem,
   iconUrl,
+  serviceState,
   isEditMode,
   onEdit,
   onDelete,
@@ -70,7 +73,11 @@ export function AppCardContent({
   }, [url]);
 
   const status = result?.url === url ? result.status : "checking";
-  const statusLabel = t(`dashboard.reachability.${status}`);
+  const displayedServiceState =
+    status === "checking" || status === "unverified" ? serviceState : undefined;
+  const statusLabel = displayedServiceState
+    ? t(`serviceStatus.${displayedServiceState}`)
+    : t(`dashboard.reachability.${status}`);
 
   return (
     <>
@@ -142,21 +149,32 @@ export function AppCardContent({
             }}
           />
         )}
-        <span>
+        <span className="app-card-copy">
           <strong>{name}</strong>
-          <small>
-            <span
-              className="app-reachability"
-              data-status={status}
-              title={statusLabel}
-            >
-              <Dot size="sm" aria-hidden="true" />
-              <span id={statusId} hidden>
-                {statusLabel}
+          <span className="app-address-row">
+            {displayedServiceState ? (
+              <span
+                className={cx(
+                  "app-status-dot",
+                  `app-status-dot--${displayedServiceState}`,
+                )}
+                aria-hidden="true"
+                title={statusLabel}
+              />
+            ) : (
+              <span
+                className="app-reachability"
+                data-status={status}
+                title={statusLabel}
+              >
+                <Dot size="sm" aria-hidden="true" />
               </span>
-            </span>
-            {hostnameFrom(url)}
-          </small>
+            )}
+            <small>{hostnameFrom(url)}</small>
+          </span>
+          <span id={statusId} hidden>
+            {statusLabel}
+          </span>
         </span>
       </a>
     </>

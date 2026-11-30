@@ -171,14 +171,23 @@ async function chooseDashboardAction(
 
 describe("dashboard UI", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.error()));
+    const emptyStatuses = { statuses: [], refreshInProgress: false };
+    vi.mocked(api.refreshAppStatuses).mockResolvedValue(emptyStatuses);
+    vi.mocked(api.getAppStatuses).mockResolvedValue(emptyStatuses);
     setAuthenticated();
+    const { settings, settingsCapabilities } = useAppStore.getState();
+    vi.mocked(api.getSettings).mockResolvedValue({
+      settings,
+      capabilities: settingsCapabilities,
+    });
   });
 
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    document.documentElement.classList.remove("dark-mode");
   });
 
   it("shows reachable dots for a private HTTP app and the Tailscale admin URL", async () => {
@@ -196,6 +205,17 @@ describe("dashboard UI", () => {
       { ...firstApp, id: 2, name: "Tailscale", url: tailscaleUrl, sortId: 1 },
       { ...firstApp, id: 3, name: "Unavailable", sortId: 2 },
     ]);
+    const status = {
+      appId: firstApp.id,
+      url: privateUrl,
+      state: "blocked" as const,
+      checkedAt: null,
+    };
+    useAppStore.setState({ statusesByAppId: { [firstApp.id]: status } });
+    vi.mocked(api.refreshAppStatuses).mockResolvedValue({
+      statuses: [status],
+      refreshInProgress: false,
+    });
     renderWithProviders(<App />);
 
     for (const name of ["Music", "Tailscale"]) {
@@ -315,6 +335,8 @@ describe("dashboard UI", () => {
     });
     renderWithProviders(<App />);
 
+    await act(async () => {});
+    expect(fetch).toHaveBeenCalledWith(firstApp.url, expect.anything());
     const link = screen.getByRole("link", { name: "Open Missing icon app" });
     expect(link).toHaveAccessibleDescription("Service available");
     const addressRow = screen.getByText("example.com").closest("span");
@@ -323,27 +345,55 @@ describe("dashboard UI", () => {
     ).toBeVisible();
   });
 
-  it("refreshes on mount and when the page becomes visible", async () => {
+  it("uses browser reachability when the demo has no server checker", async () => {
     setAuthenticated([firstApp]);
+    useAppStore.setState({
+      settingsCapabilities: {
+        statusChecksSupported: false,
+        privateStatusChecksAllowedByServer: false,
+      },
+    });
+    vi.mocked(api.refreshAppStatuses).mockResolvedValue({
+      statuses: [
+        {
+          appId: firstApp.id,
+          url: firstApp.url,
+          state: "unavailable",
+          checkedAt: null,
+        },
+      ],
+      refreshInProgress: false,
+    });
     renderWithProviders(<App />);
-    await waitFor(() =>
-      expect(api.refreshAppStatuses).toHaveBeenCalledTimes(1),
-    );
 
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true,
-      value: "hidden",
+    const link = await screen.findByRole("link", {
+      name: "Open Missing icon app",
+      description: "Reachability could not be verified",
     });
-    fireEvent(document, new Event("visibilitychange"));
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true,
-      value: "visible",
-    });
-    fireEvent(document, new Event("visibilitychange"));
+    expect(link).toBeVisible();
+  });
 
-    await waitFor(() =>
-      expect(api.refreshAppStatuses).toHaveBeenCalledTimes(2),
-    );
+  it("refreshes on mount and when the page becomes visible", async () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    visibility.mockReturnValue("visible");
+    try {
+      setAuthenticated([firstApp]);
+      renderWithProviders(<App />);
+      await waitFor(() =>
+        expect(api.refreshAppStatuses).toHaveBeenCalledTimes(1),
+      );
+
+      visibility.mockReturnValue("hidden");
+      fireEvent(document, new Event("visibilitychange"));
+      visibility.mockReturnValue("visible");
+      fireEvent(document, new Event("visibilitychange"));
+
+      await waitFor(() =>
+        expect(api.refreshAppStatuses).toHaveBeenCalledTimes(2),
+      );
+    } finally {
+      visibility.mockRestore();
+    }
   });
 
   it("saves global settings and keeps theme available in demo capability mode", async () => {
@@ -551,9 +601,16 @@ describe("dashboard UI", () => {
     const manageCategoriesItem = screen.getByRole("menuitem", {
       name: "Manage categories",
     });
+    const globalSettingsItem = screen.getByRole("menuitem", {
+      name: "Global settings",
+    });
     const logoutItem = screen.getByRole("menuitem", { name: "Log out" });
     expect(editModeItem.querySelector("svg")).toBeInTheDocument();
     expect(manageCategoriesItem.querySelector("svg")).toBeInTheDocument();
+    expect(globalSettingsItem.querySelector("svg")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     expect(logoutItem.querySelector("svg")).toBeInTheDocument();
     expect(logoutItem.previousElementSibling).toHaveAttribute(
       "role",

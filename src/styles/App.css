@@ -621,13 +621,8 @@ button {
 }
 
 .app-reachability {
-  display: inline-block;
-  margin-inline-end: 0.35rem;
-  vertical-align: 0.075em;
-}
-
-.app-reachability svg {
-  display: inline-block;
+  display: inline-flex;
+  flex: none;
 }
 
 .app-reachability[data-status="reachable"] {

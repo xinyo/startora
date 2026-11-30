@@ -1,5 +1,6 @@
 import AppLogo from "@/assets/logo-group.svg";
 import { loadIconUrl } from "@/assets/registry";
+import { Footer } from "@/components/application/footer";
 import { Button } from "@/components/base/buttons/button";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { AppCardContent } from "@/components/dashboard/app-card-content";
@@ -12,7 +13,7 @@ import { ManageCategoriesDialog } from "@/components/dashboard/manage-categories
 import { useAppStore } from "@/store";
 import type { AppItem } from "@/types/contracts";
 import { cx } from "@/utils/cx";
-import { Check, Edit01, Folder, LogOut01, Plus } from "@untitledui/icons";
+import { Check, Edit01, Folder, LogOut01, Plus, Settings01 } from "@untitledui/icons";
 import type { DragEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -45,6 +46,9 @@ function App() {
   const categoriesById = useAppStore((state) => state.categoriesById);
   const categoryIds = useAppStore((state) => state.categoryIds);
   const statusesByAppId = useAppStore((state) => state.statusesByAppId);
+  const statusChecksSupported = useAppStore(
+    (state) => state.settingsCapabilities.statusChecksSupported,
+  );
   const settings = useAppStore((state) => state.settings);
   const refreshAppStatuses = useAppStore((state) => state.refreshAppStatuses);
   const errorCode = useAppStore((state) => state.errorCode);
@@ -424,8 +428,9 @@ function App() {
     const iconUrl = iconUrls[appItem.icon];
     const storedStatus = statusesByAppId[appItem.id];
     const serviceState =
-      storedStatus?.url === appItem.url ? storedStatus.state : "unknown";
-    const statusDescriptionId = `app-service-status-${appItem.id}`;
+      statusChecksSupported && storedStatus?.url === appItem.url
+        ? storedStatus.state
+        : undefined;
     return (
       <article
         className={cx(
@@ -453,6 +458,7 @@ function App() {
         <AppCardContent
           appItem={appItem}
           iconUrl={iconUrl}
+          serviceState={serviceState}
           isEditMode={isEditMode}
           onEdit={() => openEditDialog(appItem)}
           onDelete={() => setDeletingApp(appItem)}
